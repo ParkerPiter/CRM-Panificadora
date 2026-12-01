@@ -1,0 +1,45 @@
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+dotenv.config();
+
+const EnvSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(3001),
+  CORS_ORIGIN: z.string().default('*'),
+  DATABASE_URL: z.string().min(1).default('postgresql://postgres:postgres@localhost:5432/crm_panificadora?schema=public'),
+  JWT_ACCESS_SECRET: z.string().min(16).default('dev-access-secret-key-panificadora-santa-cruz'),
+  JWT_REFRESH_SECRET: z.string().min(16).default('dev-refresh-secret-key-panificadora-santa-cruz'),
+  JWT_ACCESS_TTL_MINUTES: z.coerce.number().int().min(5).max(120).default(30),
+  JWT_REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(60).default(14),
+  EXCHANGE_RATE_API_URL: z.string().url().default('https://ve.dolarapi.com/v1/dolares/oficial'),
+  EXCHANGE_RATE_FALLBACK_BS: z.coerce.number().positive().default(52.0),
+  STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
+  LOCAL_STORAGE_DIR: z.string().default('./storage'),
+  APP_BASE_URL: z.string().default('http://localhost:3001'),
+  S3_BUCKET: z.string().default(''),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_ENDPOINT: z.string().default(''),
+  S3_ACCESS_KEY_ID: z.string().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().default(''),
+  SUPPORT_EMAIL: z.string().email().default('gabriel.leal.n1@gmail.com'),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_SECURE: z
+    .string()
+    .transform((v) => v === 'true')
+    .default('false'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  SMTP_FROM: z.string().default('noreply@panificadora-santacruz.local'),
+  RETURN_WINDOW_DAYS: z.coerce.number().int().positive().default(5),
+  MAX_UPLOAD_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+});
+
+export type AppEnv = z.infer<typeof EnvSchema>;
+
+export function loadEnv(raw: NodeJS.ProcessEnv = process.env): AppEnv {
+  return EnvSchema.parse(raw);
+}
+
+export const env: AppEnv = loadEnv();
