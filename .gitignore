@@ -1,0 +1,18 @@
+#NO LLEVARSE
+/frontend/.agents
+.CRM-Panificadora-santa-cruz-v1.2-editable.drawio
+
+# frontend — dependencias y build
+/frontend/node_modules
+/frontend/.next/
+/frontend/out/
+/frontend/build
+/frontend/coverage
+*.tsbuildinfo
+/frontend/next-env.d.ts
+
+# entorno local y logs
+.env*.local
+*.pem
+npm-debug.log*
+.DS_Store
