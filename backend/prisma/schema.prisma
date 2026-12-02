@@ -1,0 +1,390 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPERADMIN
+  CONTABILIDAD
+  VENDEDOR
+}
+
+enum SaleType {
+  REGULAR
+  ADICIONAL
+}
+
+enum SaleStatus {
+  PENDIENTE_APROBACION
+  EDICION_HABILITADA
+  APROBADA_NOTA_COMUN
+  APROBADA_NOTA_FISCAL
+  RECHAZADA
+}
+
+enum PaymentStatus {
+  PAGADA
+  PENDIENTE_PAGO
+  VENCIDA
+}
+
+enum InvoiceType {
+  NOTA_COMUN
+  NOTA_FISCAL
+}
+
+enum MovementType {
+  CARGA_INICIAL
+  REABASTECIMIENTO
+  VENTA_APROBADA
+  ADICIONAL_APROBADO
+  DEVOLUCION
+  AJUSTE_MANUAL
+  REVERSION
+}
+
+enum EditRequestStatus {
+  PENDIENTE
+  APROBADA
+  DENEGADA
+}
+
+enum NotificationType {
+  EDIT_REQUEST
+  EDIT_DECISION
+  LOW_STOCK
+  DEVOLUCION
+  CLIENT_NO_CREDIT
+  CLIENT_CREDIT_UPDATED
+}
+
+enum ReturnStatus {
+  REGISTRADA
+  REVISADA_CONTABILIDAD
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  username     String    @unique @db.VarChar(50)
+  email        String    @unique @db.VarChar(150)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  fullName     String    @map("full_name") @db.VarChar(150)
+  role         UserRole
+  isActive     Boolean   @default(true) @map("is_active")
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  refreshTokens          RefreshToken[]
+  clients                Client[]            @relation("SellerClients")
+  sales                  Sale[]              @relation("SellerSales")
+  approvedSales          Sale[]              @relation("ApprovedSales")
+  issuedInvoices         Invoice[]           @relation("IssuedInvoices")
+  inventoryMovements     InventoryMovement[] @relation("CreatedMovements")
+  requestedEdits         EditRequest[]       @relation("RequestedEdits")
+  reviewedEdits          EditRequest[]       @relation("ReviewedEdits")
+  notifications          Notification[]      @relation("RecipientNotifications")
+  supportTickets         SupportTicket[]
+  sellerReturns          Return[]            @relation("SellerReturns")
+  reviewedReturns        Return[]            @relation("ReviewedReturns")
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@map("refresh_tokens")
+}
+
+model CreditLevel {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(30)
+  name        String   @db.VarChar(100)
+  creditDays  Int?     @map("credit_days")
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  clients Client[]
+  sales   Sale[]
+
+  @@map("credit_levels")
+}
+
+model Client {
+  id             String    @id @default(uuid()) @db.Uuid
+  sellerId       String    @map("seller_id") @db.Uuid
+  name           String    @db.VarChar(200)
+  taxId          String    @map("tax_id") @db.VarChar(50)
+  phone          String    @db.VarChar(50)
+  address        String    @db.Text
+  creditLevelId  String?   @map("credit_level_id") @db.Uuid
+  hasCreditLevel Boolean   @default(false) @map("has_credit_level")
+  isActive       Boolean   @default(true) @map("is_active")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  seller      User         @relation("SellerClients", fields: [sellerId], references: [id])
+  creditLevel CreditLevel? @relation(fields: [creditLevelId], references: [id])
+  sales       Sale[]
+  returns     Return[]
+
+  @@index([sellerId])
+  @@index([creditLevelId])
+  @@index([hasCreditLevel])
+  @@map("clients")
+}
+
+model Product {
+  id            String    @id @default(uuid()) @db.Uuid
+  sku           String    @unique @db.VarChar(50)
+  name          String    @db.VarChar(150)
+  description   String?   @db.Text
+  unitPriceUsd  Decimal   @map("unit_price_usd") @db.Decimal(10, 4)
+  taxRate       Decimal   @default(16.00) @map("tax_rate") @db.Decimal(5, 2)
+  currentStock  Decimal   @default(0) @map("current_stock") @db.Decimal(10, 2)
+  minStockAlert Decimal   @default(10) @map("min_stock_alert") @db.Decimal(10, 2)
+  isActive      Boolean   @default(true) @map("is_active")
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  saleItems          SaleItem[]
+  returnItems        ReturnItem[]
+  inventoryMovements InventoryMovement[]
+
+  @@index([isActive])
+  @@map("products")
+}
+
+model Sale {
+  id              String        @id @default(uuid()) @db.Uuid
+  saleCode        String        @unique @map("sale_code") @db.VarChar(50)
+  sellerId        String        @map("seller_id") @db.Uuid
+  clientId        String        @map("client_id") @db.Uuid
+  saleType        SaleType      @map("sale_type")
+  status          SaleStatus    @default(PENDIENTE_APROBACION)
+  paymentProofUrl String?       @map("payment_proof_url") @db.Text
+  creditCondition String        @map("credit_condition") @db.VarChar(50)
+  subtotalUsd     Decimal       @map("subtotal_usd") @db.Decimal(12, 2)
+  taxUsd          Decimal       @map("tax_usd") @db.Decimal(12, 2)
+  totalUsd        Decimal       @map("total_usd") @db.Decimal(12, 2)
+  exchangeRateBs  Decimal?      @map("exchange_rate_bs") @db.Decimal(10, 4)
+  subtotalBs      Decimal?      @map("subtotal_bs") @db.Decimal(14, 2)
+  taxBs           Decimal?      @map("tax_bs") @db.Decimal(14, 2)
+  totalBs         Decimal?      @map("total_bs") @db.Decimal(14, 2)
+  approvedBy      String?       @map("approved_by") @db.Uuid
+  approvedAt      DateTime?     @map("approved_at") @db.Timestamptz(6)
+  deliveredAt     DateTime?     @map("delivered_at") @db.Timestamptz(6)
+  hasReturn       Boolean       @default(false) @map("has_return")
+  creditLevelId   String?       @map("credit_level_id") @db.Uuid
+  creditDays      Int           @default(0) @map("credit_days")
+  dueDate         DateTime?     @map("due_date") @db.Date
+  paymentStatus   PaymentStatus @default(PENDIENTE_PAGO) @map("payment_status")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  seller             User                @relation("SellerSales", fields: [sellerId], references: [id])
+  client             Client              @relation(fields: [clientId], references: [id])
+  approver           User?               @relation("ApprovedSales", fields: [approvedBy], references: [id])
+  creditLevel        CreditLevel?        @relation(fields: [creditLevelId], references: [id])
+  items              SaleItem[]
+  invoice            Invoice?
+  editRequests       EditRequest[]
+  returns            Return[]
+  inventoryMovements InventoryMovement[]
+
+  @@index([status, createdAt])
+  @@index([sellerId, createdAt])
+  @@index([clientId, deliveredAt])
+  @@index([approvedBy])
+  @@map("sales")
+}
+
+model SaleItem {
+  id           String  @id @default(uuid()) @db.Uuid
+  saleId       String  @map("sale_id") @db.Uuid
+  productId    String  @map("product_id") @db.Uuid
+  quantity     Decimal @db.Decimal(10, 2)
+  unitPriceUsd Decimal @map("unit_price_usd") @db.Decimal(10, 4)
+  taxRate      Decimal @map("tax_rate") @db.Decimal(5, 2)
+  subtotalUsd  Decimal @map("subtotal_usd") @db.Decimal(12, 2)
+  totalUsd     Decimal @map("total_usd") @db.Decimal(12, 2)
+
+  sale    Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([saleId])
+  @@index([productId])
+  @@map("sale_items")
+}
+
+model Invoice {
+  id                 String      @id @default(uuid()) @db.Uuid
+  saleId             String      @unique @map("sale_id") @db.Uuid
+  invoiceCode        String      @unique @map("invoice_code") @db.VarChar(50)
+  invoiceType        InvoiceType @map("invoice_type")
+  exchangeRateBs     Decimal     @map("exchange_rate_bs") @db.Decimal(10, 4)
+  exchangeRateSource String      @map("exchange_rate_source") @db.VarChar(100)
+  subtotalBs         Decimal     @map("subtotal_bs") @db.Decimal(14, 2)
+  taxBs              Decimal     @map("tax_bs") @db.Decimal(14, 2)
+  totalBs            Decimal     @map("total_bs") @db.Decimal(14, 2)
+  creditCondition    String      @map("credit_condition") @db.VarChar(50)
+  pdfUrl             String      @map("pdf_url") @db.Text
+  issuedBy           String      @map("issued_by") @db.Uuid
+  issuedAt           DateTime    @default(now()) @map("issued_at") @db.Timestamptz(6)
+  creditDays         Int         @default(0) @map("credit_days")
+  dueDate            DateTime?   @map("due_date") @db.Date
+
+  sale   Sale @relation(fields: [saleId], references: [id])
+  issuer User @relation("IssuedInvoices", fields: [issuedBy], references: [id])
+
+  @@index([issuedBy])
+  @@index([issuedAt])
+  @@map("invoices")
+}
+
+model Return {
+  id         String       @id @default(uuid()) @db.Uuid
+  returnCode String       @unique @map("return_code") @db.VarChar(50)
+  saleId     String       @map("sale_id") @db.Uuid
+  clientId   String       @map("client_id") @db.Uuid
+  sellerId   String       @map("seller_id") @db.Uuid
+  tag        String       @default("DEVOLUCION") @db.VarChar(30)
+  reason     String       @default("CAMBIO_POR_FRESCURA") @db.VarChar(100)
+  notes      String?      @db.Text
+  status     ReturnStatus @default(REGISTRADA)
+  reviewedBy String?      @map("reviewed_by") @db.Uuid
+  reviewedAt DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sale               Sale                @relation(fields: [saleId], references: [id])
+  client             Client              @relation(fields: [clientId], references: [id])
+  seller             User                @relation("SellerReturns", fields: [sellerId], references: [id])
+  reviewer           User?               @relation("ReviewedReturns", fields: [reviewedBy], references: [id])
+  items              ReturnItem[]
+  inventoryMovements InventoryMovement[]
+
+  @@index([saleId])
+  @@index([clientId])
+  @@index([sellerId, createdAt])
+  @@index([status])
+  @@map("returns")
+}
+
+model ReturnItem {
+  id        String  @id @default(uuid()) @db.Uuid
+  returnId  String  @map("return_id") @db.Uuid
+  productId String  @map("product_id") @db.Uuid
+  quantity  Decimal @db.Decimal(10, 2)
+  notes     String? @db.Text
+
+  returnRecord Return  @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  product      Product @relation(fields: [productId], references: [id])
+
+  @@index([returnId])
+  @@index([productId])
+  @@map("return_items")
+}
+
+model InventoryMovement {
+  id                String       @id @default(uuid()) @db.Uuid
+  productId         String       @map("product_id") @db.Uuid
+  movementType      MovementType @map("movement_type")
+  quantityDelta     Decimal      @map("quantity_delta") @db.Decimal(10, 2)
+  previousStock     Decimal      @map("previous_stock") @db.Decimal(10, 2)
+  newStock          Decimal      @map("new_stock") @db.Decimal(10, 2)
+  referenceSaleId   String?      @map("reference_sale_id") @db.Uuid
+  referenceReturnId String?      @map("reference_return_id") @db.Uuid
+  createdBy         String       @map("created_by") @db.Uuid
+  notes             String?      @db.Text
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  product         Product @relation(fields: [productId], references: [id])
+  referenceSale   Sale?   @relation(fields: [referenceSaleId], references: [id])
+  referenceReturn Return? @relation(fields: [referenceReturnId], references: [id])
+  creator         User    @relation("CreatedMovements", fields: [createdBy], references: [id])
+
+  @@index([productId, createdAt])
+  @@index([referenceSaleId])
+  @@index([referenceReturnId])
+  @@index([createdBy])
+  @@map("inventory_movements")
+}
+
+model EditRequest {
+  id          String            @id @default(uuid()) @db.Uuid
+  saleId      String            @map("sale_id") @db.Uuid
+  requestedBy String            @map("requested_by") @db.Uuid
+  reason      String            @db.Text
+  status      EditRequestStatus @default(PENDIENTE)
+  reviewedBy  String?           @map("reviewed_by") @db.Uuid
+  reviewedAt  DateTime?         @map("reviewed_at") @db.Timestamptz(6)
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  sale      Sale  @relation(fields: [saleId], references: [id])
+  requester User  @relation("RequestedEdits", fields: [requestedBy], references: [id])
+  reviewer  User? @relation("ReviewedEdits", fields: [reviewedBy], references: [id])
+
+  @@index([saleId])
+  @@index([requestedBy])
+  @@index([status])
+  @@map("edit_requests")
+}
+
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  recipientId String           @map("recipient_id") @db.Uuid
+  type        NotificationType
+  title       String           @db.VarChar(150)
+  message     String           @db.Text
+  referenceId String?          @map("reference_id") @db.Uuid
+  isRead      Boolean          @default(false) @map("is_read")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  recipient User @relation("RecipientNotifications", fields: [recipientId], references: [id])
+
+  @@index([recipientId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model ExchangeRate {
+  id        String   @id @default(uuid()) @db.Uuid
+  rateDate  DateTime @unique @map("rate_date") @db.Date
+  usdToBs   Decimal  @map("usd_to_bs") @db.Decimal(10, 4)
+  sourceApi String   @map("source_api") @db.VarChar(100)
+  fetchedAt DateTime @default(now()) @map("fetched_at") @db.Timestamptz(6)
+
+  @@map("exchange_rates")
+}
+
+model SupportTicket {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  title     String   @db.VarChar(200)
+  message   String   @db.Text
+  emailSent Boolean  @default(false) @map("email_sent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("support_tickets")
+}
