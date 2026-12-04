@@ -361,6 +361,11 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     expect(approveRes.body.data.invoice.invoiceType).toBe('NOTA_COMUN');
     const invoiceId = approveRes.body.data.invoice.id;
 
+    // Verify PDF binary is also stored in the database
+    const savedInvoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+    expect(savedInvoice?.pdfData).toBeTruthy();
+    expect(Buffer.from(savedInvoice!.pdfData!).subarray(0, 4).toString()).toBe('%PDF');
+
     // Download generated Nota Común PDF
     const pdfRes = await request(app)
       .get(`/api/invoices/${invoiceId}/pdf`)

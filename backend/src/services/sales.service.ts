@@ -516,6 +516,7 @@ export class SalesService {
         issuedAt: now,
         clientName: sale.client.name,
         clientTaxId: sale.client.taxId,
+        clientPhone: sale.client.phone,
         clientAddress: sale.client.address,
         sellerName: sale.seller.fullName,
         creditCondition: sale.creditCondition,
@@ -575,6 +576,7 @@ export class SalesService {
           totalBs: bsTotals.totalBs,
           creditCondition: sale.creditCondition,
           pdfUrl: storedPdf.url,
+          pdfData: pdfBuffer,
           issuedBy: actor.id,
           issuedAt: now,
           creditDays: sale.creditDays,
@@ -602,7 +604,9 @@ export class SalesService {
       throw new ForbiddenError('You can only download invoices for your own sales', 'forbidden');
     }
 
-    const buffer = await this.storage.getBuffer(`invoices/${invoice.invoiceCode}.pdf`);
+    const buffer = invoice.pdfData
+      ? Buffer.from(invoice.pdfData)
+      : await this.storage.getBuffer(`invoices/${invoice.invoiceCode}.pdf`);
     return {
       filename: `${invoice.invoiceCode}.pdf`,
       buffer,
