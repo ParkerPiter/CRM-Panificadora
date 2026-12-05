@@ -34,6 +34,13 @@ const EnvSchema = z.object({
   SMTP_FROM: z.string().default('noreply@panificadora-santacruz.local'),
   RETURN_WINDOW_DAYS: z.coerce.number().int().positive().default(5),
   MAX_UPLOAD_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+  ISSUER_NAME: z.string().default('PANIFICADORA SANTA CRUZ DE GAULA, C.A.'),
+  ISSUER_RIF: z.string().default('J403442398'),
+  ISSUER_ADDRESS_LINE1: z
+    .string()
+    .default('CALLE BOLIVAR ENTRE FRANCO Y CHURUGUARA LOCAL NRO 2'),
+  ISSUER_ADDRESS_LINE2: z.string().default('SECTOR CREOLANDIA JUDIBANA FALCON'),
+  ISSUER_PHONE: z.string().default('0412-4344914-0412-2450509'),
 });
 
 export type AppEnv = z.infer<typeof EnvSchema>;
