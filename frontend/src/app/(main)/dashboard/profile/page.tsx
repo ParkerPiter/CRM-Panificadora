@@ -19,6 +19,7 @@ import { ProfileOverview } from "./_components/profile-overview";
 import { PersonalDetails } from "./_components/profile-personal-details";
 import { ProfileStatusSidebar } from "./_components/profile-status-sidebar";
 import { TimeOffDetails } from "./_components/profile-time-off-details";
+import { requireAccess } from "@/server/session";
 
 export const metadata: Metadata = {
   title: "Open Source Employee Profile Dashboard with shadcn/ui",
@@ -29,7 +30,9 @@ export const metadata: Metadata = {
   },
 };
 
-export default function Page() {
+export default async function Page() {
+  await requireAccess("/dashboard/profile");
+
   return (
     <div className="flex flex-col gap-4 py-4" data-content-padding="false">
       <Breadcrumb className="px-4">

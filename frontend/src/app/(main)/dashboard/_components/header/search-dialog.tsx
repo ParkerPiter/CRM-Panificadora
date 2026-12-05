@@ -17,8 +17,8 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
-import type { NavMainItem } from "@/navigation/sidebar/sidebar-items";
-import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
+import { filterNavByRole, type NavGroup, type NavMainItem, sidebarItems } from "@/navigation/sidebar/sidebar-items";
+import type { UserRole } from "@/types/api";
 
 type SearchItem = {
   id: string;
@@ -30,44 +30,22 @@ type SearchItem = {
   newTab?: boolean;
 };
 
-const sidebarGroupLabels = new Set(sidebarItems.flatMap((group) => (group.label ? [group.label] : [])));
-
-function getSubItemGroup(groupLabel: string | undefined, itemTitle: string) {
-  return sidebarGroupLabels.has(itemTitle) ? (groupLabel ?? "Other") : itemTitle;
-}
-
-const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
-  group.items.flatMap((item) => {
-    if (item.subItems) {
-      return item.subItems.map((sub) => ({
-        id: sub.id,
-        group: getSubItemGroup(group.label, item.title),
-        label: sub.title,
-        url: sub.url,
+function toSearchItems(groups: NavGroup[]): SearchItem[] {
+  return groups.flatMap((group) =>
+    group.items.flatMap((item) => {
+      const entries = item.subItems ?? [item];
+      return entries.map((entry) => ({
+        id: entry.id,
+        group: group.label ?? "Otros",
+        label: entry.title,
+        url: entry.url,
         icon: item.icon,
-        disabled: sub.disabled,
-        newTab: sub.newTab,
+        disabled: entry.disabled,
+        newTab: entry.newTab,
       }));
-    }
-    return [
-      {
-        id: item.id,
-        group: group.label ?? "Other",
-        label: item.title,
-        url: item.url,
-        icon: item.icon,
-        disabled: item.disabled,
-        newTab: item.newTab,
-      },
-    ];
-  }),
-);
-
-function getAvailableItems(items: SearchItem[]) {
-  return items.filter((item) => !item.disabled && !item.url.includes("coming-soon"));
+    }),
+  );
 }
-
-const recommendations = getAvailableItems(searchItems);
 
 function groupBy(items: SearchItem[]) {
   const groups = [...new Set(items.map((item) => item.group))];
@@ -77,7 +55,8 @@ function groupBy(items: SearchItem[]) {
   }));
 }
 
-export function SearchDialog() {
+export function SearchDialog({ role }: { readonly role: UserRole }) {
+  const searchItems = toSearchItems(filterNavByRole(sidebarItems, role));
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
@@ -138,17 +117,17 @@ export function SearchDialog() {
         className="text-muted-foreground px-0! font-normal hover:no-underline"
       >
         <Search data-icon="inline-start" />
-        Search
-        <kbd className="bg-muted inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[10px] font-medium select-none">
+        Buscar
+        <kbd className="bg-muted hidden h-5 sm:inline-flex items-center gap-1 rounded border px-1.5 text-[10px] font-medium select-none">
           <span className="text-xs">⌘</span>J
         </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>
         <Command>
-          <CommandInput placeholder="Search dashboards, users, and more…" value={query} onValueChange={setQuery} />
+          <CommandInput placeholder="Buscar en el menú…" value={query} onValueChange={setQuery} />
           <CommandList>
-            <CommandEmpty>No results found.</CommandEmpty>
-            {query ? renderGroups(searchItems) : renderGroups(recommendations)}
+            <CommandEmpty>Sin resultados.</CommandEmpty>
+            {renderGroups(searchItems)}
           </CommandList>
         </Command>
       </CommandDialog>
