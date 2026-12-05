@@ -1,0 +1,10 @@
+node_modules
+.next
+out
+coverage
+.env*
+.agents
+AGENT.md
+*.tsbuildinfo
+next-env.d.ts
+*.log

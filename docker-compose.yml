@@ -17,5 +17,46 @@ services:
       timeout: 5s
       retries: 5
 
+  # Perfiles:
+  #   (ninguno)          solo Postgres, para correr backend y frontend con `npm run dev`
+  #   --profile backend  Postgres + backend, para correr solo el frontend en local
+  #   --profile app      todo: Postgres + backend + frontend
+  backend:
+    profiles: [backend, app]
+    build: ./backend
+    container_name: crm-panificadora-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-crm_panificadora}?schema=public
+      # Dirección con la que el navegador y el frontend local llegan al backend.
+      APP_BASE_URL: http://localhost:3001
+      STORAGE_PROVIDER: local
+      LOCAL_STORAGE_DIR: /app/storage
+    ports:
+      - "3001:3001"
+    volumes:
+      - backend_storage:/app/storage
+
+  frontend:
+    profiles: [app]
+    build: ./frontend
+    container_name: crm-panificadora-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      # El servidor de Next llega al backend por la red interna de Docker.
+      API_URL: http://backend:3001
+      S3_PUBLIC_ORIGIN: ${S3_PUBLIC_ORIGIN:-}
+    ports:
+      # Si el 3000 está ocupado: FRONTEND_PORT=3200 docker compose --profile app up -d
+      - "${FRONTEND_PORT:-3000}:3000"
+
 volumes:
   postgres_data:
+  backend_storage:
