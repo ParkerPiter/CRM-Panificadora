@@ -39,7 +39,15 @@ function matchesWhere(row: AnyRecord, where?: AnyRecord): boolean {
       if ('gte' in cond && cond.gte !== undefined) {
         if (!(new Date(val) >= new Date(cond.gte))) return false;
       }
+      if ('gt' in cond && cond.gt !== undefined) {
+        if (val instanceof Date || cond.gt instanceof Date) {
+          if (!(new Date(val) > new Date(cond.gt))) return false;
+        } else if (!(Number(val) > Number(cond.gt))) {
+          return false;
+        }
+      }
       if ('lt' in cond && cond.lt !== undefined) {
+        if (val === null || val === undefined) return false;
         if (!(new Date(val) < new Date(cond.lt))) return false;
       }
       if ('lte' in cond && cond.lte !== undefined) {
@@ -493,6 +501,16 @@ export function createInMemoryPrisma(): PrismaClient {
         }
         const hydrated = hydrateSale(updated, include);
         return select ? applySelect(hydrated, select) : hydrated;
+      },
+      async updateMany({ where, data }: AnyRecord) {
+        let count = 0;
+        for (const [id, row] of db.sales.entries()) {
+          if (matchesWhere(row, where)) {
+            db.sales.set(id, { ...row, ...data, updatedAt: new Date() });
+            count++;
+          }
+        }
+        return { count };
       },
     },
 

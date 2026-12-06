@@ -40,11 +40,6 @@ export class EditRequestsService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      await tx.sale.update({
-        where: { id: saleId },
-        data: { status: 'EDICION_HABILITADA' },
-      });
-
       const editRequest = await tx.editRequest.create({
         data: {
           saleId,
@@ -57,7 +52,7 @@ export class EditRequestsService {
       await this.notifications.notifyRoles(tx, ['CONTABILIDAD', 'SUPERADMIN'], {
         type: 'EDIT_REQUEST',
         title: `Solicitud de edición para venta ${sale.saleCode}`,
-        message: `${actor.fullName} solicitó editar la venta ${sale.saleCode}. Motivo: ${reason.trim()}`,
+        message: `${actor.fullName} solicitó editar la venta ${sale.saleCode} (bloqueada para facturación hasta su decisión). Motivo: ${reason.trim()}`,
         referenceId: editRequest.id,
       });
 
@@ -97,10 +92,10 @@ export class EditRequestsService {
         },
       });
 
-      if (decision === 'DENEGADA') {
+      if (decision === 'APROBADA') {
         await tx.sale.update({
           where: { id: existing.saleId },
-          data: { status: 'PENDIENTE_APROBACION' },
+          data: { status: 'EDICION_HABILITADA' },
         });
       }
 
@@ -110,7 +105,7 @@ export class EditRequestsService {
         message:
           decision === 'APROBADA'
             ? `Tu solicitud de edición para ${existing.sale.saleCode} fue aprobada por ${actor.fullName}. Ya puedes modificar y reenviar la venta.`
-            : `Tu solicitud de edición para ${existing.sale.saleCode} fue denegada por ${actor.fullName}. La venta volvió a PENDIENTE_APROBACION.`,
+            : `Tu solicitud de edición para ${existing.sale.saleCode} fue denegada por ${actor.fullName}. La venta permanece en PENDIENTE_APROBACION.`,
         referenceId: existing.saleId,
       });
 

@@ -106,7 +106,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/auth', createAuthRouter(authService, authenticate));
   app.use('/api/users', authenticate, createUsersRouter(usersService));
   app.use('/api/clients', authenticate, createClientsRouter(clientsService, returnsService));
-  app.use('/api/sellers', authenticate, createSellersRouter(clientsService));
+  app.use('/api/sellers', authenticate, createSellersRouter(clientsService, usersService));
   app.use('/api/credit-levels', authenticate, createCreditLevelsRouter(creditLevelsService));
   app.use('/api/products', authenticate, createProductsRouter(productsService));
   app.use('/api/inventory', authenticate, createInventoryRouter(inventoryService));

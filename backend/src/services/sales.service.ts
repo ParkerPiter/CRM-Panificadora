@@ -466,6 +466,16 @@ export class SalesService {
         );
       }
 
+      const pendingEditRequest = await tx.editRequest.findFirst({
+        where: { saleId, status: 'PENDIENTE' },
+      });
+      if (pendingEditRequest) {
+        throw new ConflictError(
+          'Sale is locked for billing while an edit request is pending review',
+          'sale_has_pending_edit_request'
+        );
+      }
+
       const sale = await tx.sale.findUniqueOrThrow({
         where: { id: saleId },
         include: {
@@ -586,6 +596,51 @@ export class SalesService {
 
       return { sale: updatedSale, invoice };
     });
+  }
+
+  async confirmDelivery(saleId: string, actor: AuthenticatedUser, deliveredAt: Date = new Date()) {
+    const sale = await this.prisma.sale.findUnique({ where: { id: saleId } });
+    if (!sale) {
+      throw new NotFoundError('Sale not found', 'sale_not_found');
+    }
+
+    if (actor.role === 'VENDEDOR' && sale.sellerId !== actor.id) {
+      throw new ForbiddenError('You can only confirm delivery for your own sales', 'forbidden');
+    }
+
+    if (sale.status !== 'APROBADA_NOTA_COMUN' && sale.status !== 'APROBADA_NOTA_FISCAL') {
+      throw new ConflictError(
+        'Delivery can only be confirmed for approved sales',
+        'invalid_sale_state'
+      );
+    }
+
+    return this.prisma.sale.update({
+      where: { id: saleId },
+      data: { deliveredAt },
+      select: {
+        id: true,
+        saleCode: true,
+        status: true,
+        approvedAt: true,
+        deliveredAt: true,
+      },
+    });
+  }
+
+  async markOverdueCreditSales(referenceDate: Date = new Date()): Promise<number> {
+    const todayUtc = toUtcDateOnly(referenceDate);
+    const result = await this.prisma.sale.updateMany({
+      where: {
+        paymentStatus: 'PENDIENTE_PAGO',
+        creditDays: { gt: 0 },
+        dueDate: { lt: todayUtc },
+      },
+      data: {
+        paymentStatus: 'VENCIDA',
+      },
+    });
+    return result.count;
   }
 
   async getInvoicePdf(invoiceId: string, actor: AuthenticatedUser) {

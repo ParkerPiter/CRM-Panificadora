@@ -43,6 +43,33 @@ export function createNotificationsRouter(notificationsService: NotificationsSer
   const router = Router();
 
   router.get(
+    '/stream',
+    (req, res) => {
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+      res.flushHeaders?.();
+
+      res.write(`event: connected\ndata: ${JSON.stringify({ userId: req.user!.id })}\n\n`);
+
+      const unsubscribe = notificationsService.subscribe(req.user!.id, (event) => {
+        res.write(`event: notification\ndata: ${JSON.stringify(event)}\n\n`);
+      });
+
+      const heartbeat = setInterval(() => {
+        res.write(': heartbeat\n\n');
+      }, 25000);
+      heartbeat.unref();
+
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        unsubscribe();
+        res.end();
+      });
+    }
+  );
+
+  router.get(
     '/',
     asyncHandler(async (req, res) => {
       const { page, perPage, skip, take } = parsePagination(req.query as Record<string, unknown>);

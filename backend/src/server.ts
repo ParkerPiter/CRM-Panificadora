@@ -1,16 +1,35 @@
 import { createApp } from './app';
 import { env } from './config/env';
 import { disconnectPrisma, getPrismaClient } from './config/prisma';
+import { PdfKitService } from './infrastructure/pdf.service';
+import { createStorageService } from './infrastructure/storage.service';
+import { ExchangeRateService } from './services/exchange-rate.service';
+import { NotificationsService } from './services/notifications.service';
+import { SalesService } from './services/sales.service';
+import { SchedulerService } from './services/scheduler.service';
 
 async function bootstrap(): Promise<void> {
   const prisma = getPrismaClient();
   const app = createApp({ prisma });
+
+  const exchangeRateService = new ExchangeRateService(prisma);
+  const notificationsService = new NotificationsService(prisma);
+  const salesService = new SalesService(
+    prisma,
+    exchangeRateService,
+    notificationsService,
+    new PdfKitService(),
+    createStorageService()
+  );
+  const scheduler = new SchedulerService(exchangeRateService, salesService);
+  scheduler.start();
 
   const server = app.listen(env.PORT, () => {
     console.log(`CRM Panificadora Backend running on port ${env.PORT} (${env.NODE_ENV})`);
   });
 
   const shutdown = async (): Promise<void> => {
+    scheduler.stop();
     server.close(async () => {
       await disconnectPrisma();
       process.exit(0);

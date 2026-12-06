@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { NotificationType, UserRole } from '../types/domain';
 import { NotFoundError } from '../utils/errors';
@@ -11,8 +12,44 @@ export interface CreateNotificationInput {
   referenceId?: string | null;
 }
 
+export interface RealtimeNotificationEvent {
+  recipientId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  referenceId: string | null;
+  createdAt: string;
+}
+
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaClient) {}
+  private readonly emitter = new EventEmitter();
+
+  constructor(private readonly prisma: PrismaClient) {
+    this.emitter.setMaxListeners(0);
+  }
+
+  subscribe(
+    userId: string,
+    listener: (event: RealtimeNotificationEvent) => void
+  ): () => void {
+    const channel = `user:${userId}`;
+    this.emitter.on(channel, listener);
+    return () => {
+      this.emitter.off(channel, listener);
+    };
+  }
+
+  private emitToUser(recipientId: string, payload: CreateNotificationInput): void {
+    const event: RealtimeNotificationEvent = {
+      recipientId,
+      type: payload.type,
+      title: payload.title,
+      message: payload.message,
+      referenceId: payload.referenceId ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    this.emitter.emit(`user:${recipientId}`, event);
+  }
 
   async notifyRoles(
     db: DbClient,
@@ -41,6 +78,10 @@ export class NotificationsService {
         referenceId: payload.referenceId ?? null,
       })),
     });
+
+    for (const user of recipients) {
+      this.emitToUser(user.id, payload);
+    }
   }
 
   async notifyUser(
@@ -57,6 +98,8 @@ export class NotificationsService {
         referenceId: payload.referenceId ?? null,
       },
     });
+
+    this.emitToUser(recipientId, payload);
   }
 
   async listForUser(
