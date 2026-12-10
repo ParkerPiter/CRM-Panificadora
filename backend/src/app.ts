@@ -20,9 +20,11 @@ import {
   createDashboardRouter,
   createExchangeRateRouter,
   createNotificationsRouter,
+  createPaymentAlertsRouter,
   createStorageRouter,
   createSupportRouter,
 } from './routes/operations.routes';
+import { PaymentAlertsService } from './services/payment-alerts.service';
 import { createReturnsRouter } from './routes/returns.routes';
 import {
   createEditRequestsRouter,
@@ -74,6 +76,7 @@ export function createApp(deps: AppDependencies): Express {
   const mailerService = deps.mailerService ?? new NodemailerService();
 
   const notificationsService = new NotificationsService(deps.prisma);
+  const paymentAlertsService = new PaymentAlertsService(deps.prisma, notificationsService);
   const authService = new AuthService(deps.prisma);
   const usersService = new UsersService(deps.prisma);
   const creditLevelsService = new CreditLevelsService(deps.prisma);
@@ -86,7 +89,8 @@ export function createApp(deps: AppDependencies): Express {
     exchangeRateService,
     notificationsService,
     pdfService,
-    storageService
+    storageService,
+    paymentAlertsService
   );
   const editRequestsService = new EditRequestsService(deps.prisma, notificationsService);
   const returnsService = new ReturnsService(deps.prisma, notificationsService);
@@ -115,6 +119,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/invoices', authenticate, createInvoicesRouter(salesService));
   app.use('/api/exchange-rate', authenticate, createExchangeRateRouter(exchangeRateService));
   app.use('/api/notifications', authenticate, createNotificationsRouter(notificationsService));
+  app.use('/api/payment-alerts', authenticate, createPaymentAlertsRouter(paymentAlertsService));
   app.use('/api/dashboard', authenticate, createDashboardRouter(dashboardService));
   app.use('/api/returns', authenticate, createReturnsRouter(returnsService));
   app.use('/api/support', authenticate, createSupportRouter(supportService));

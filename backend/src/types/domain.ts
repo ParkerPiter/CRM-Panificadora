@@ -40,8 +40,17 @@ export const NOTIFICATION_TYPES = [
   'DEVOLUCION',
   'CLIENT_NO_CREDIT',
   'CLIENT_CREDIT_UPDATED',
+  'PAYMENT_OVERDUE',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export const PAYMENT_ALERT_STATUSES = [
+  'PENDIENTE',
+  'ALERTADA',
+  'PAGADA',
+  'CANCELADA',
+] as const;
+export type PaymentAlertStatus = (typeof PAYMENT_ALERT_STATUSES)[number];
 
 export const RETURN_STATUSES = ['REGISTRADA', 'REVISADA_CONTABILIDAD'] as const;
 export type ReturnStatus = (typeof RETURN_STATUSES)[number];

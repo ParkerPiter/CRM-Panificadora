@@ -60,6 +60,14 @@ enum NotificationType {
   DEVOLUCION
   CLIENT_NO_CREDIT
   CLIENT_CREDIT_UPDATED
+  PAYMENT_OVERDUE
+}
+
+enum PaymentAlertStatus {
+  PENDIENTE
+  ALERTADA
+  PAGADA
+  CANCELADA
 }
 
 enum ReturnStatus {
@@ -89,8 +97,10 @@ model User {
   reviewedEdits          EditRequest[]       @relation("ReviewedEdits")
   notifications          Notification[]      @relation("RecipientNotifications")
   supportTickets         SupportTicket[]
-  sellerReturns          Return[]            @relation("SellerReturns")
-  reviewedReturns        Return[]            @relation("ReviewedReturns")
+  sellerReturns          Return[]              @relation("SellerReturns")
+  reviewedReturns        Return[]              @relation("ReviewedReturns")
+  paymentPendingRecords  PaymentPendingRecord[] @relation("SellerPaymentPending")
+  updatedAlertConfigs    PaymentAlertConfig[]  @relation("UpdatedAlertConfigs")
 
   @@index([role, isActive])
   @@map("users")
@@ -141,10 +151,11 @@ model Client {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  seller      User         @relation("SellerClients", fields: [sellerId], references: [id])
-  creditLevel CreditLevel? @relation(fields: [creditLevelId], references: [id])
+  seller      User                   @relation("SellerClients", fields: [sellerId], references: [id])
+  creditLevel CreditLevel?           @relation(fields: [creditLevelId], references: [id])
   sales       Sale[]
   returns     Return[]
+  paymentPendingRecords PaymentPendingRecord[]
 
   @@index([sellerId])
   @@index([creditLevelId])
@@ -210,6 +221,7 @@ model Sale {
   editRequests       EditRequest[]
   returns            Return[]
   inventoryMovements InventoryMovement[]
+  paymentPending     PaymentPendingRecord?
 
   @@index([status, createdAt])
   @@index([sellerId, createdAt])
@@ -388,4 +400,42 @@ model SupportTicket {
 
   @@index([userId])
   @@map("support_tickets")
+}
+
+model PaymentAlertConfig {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique @db.VarChar(50)
+  daysThreshold Int      @default(5) @map("days_threshold")
+  morningHour   Int      @default(7) @map("morning_hour")
+  eveningHour   Int      @default(20) @map("evening_hour")
+  isActive      Boolean  @default(true) @map("is_active")
+  updatedBy     String?  @map("updated_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  updater User? @relation("UpdatedAlertConfigs", fields: [updatedBy], references: [id])
+
+  @@map("payment_alert_configs")
+}
+
+model PaymentPendingRecord {
+  id            String             @id @default(uuid()) @db.Uuid
+  saleId        String             @unique @map("sale_id") @db.Uuid
+  clientId      String             @map("client_id") @db.Uuid
+  sellerId      String             @map("seller_id") @db.Uuid
+  status        PaymentAlertStatus @default(PENDIENTE)
+  generatedAt   DateTime           @default(now()) @map("generated_at") @db.Timestamptz(6)
+  lastAlertedAt DateTime?          @map("last_alerted_at") @db.Timestamptz(6)
+  resolvedAt    DateTime?          @map("resolved_at") @db.Timestamptz(6)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sale   Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id])
+  seller User   @relation("SellerPaymentPending", fields: [sellerId], references: [id])
+
+  @@index([status, generatedAt])
+  @@index([clientId])
+  @@index([sellerId])
+  @@map("payment_pending_records")
 }

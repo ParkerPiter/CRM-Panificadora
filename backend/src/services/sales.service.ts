@@ -25,6 +25,7 @@ import {
 import type { ExchangeRateService } from './exchange-rate.service';
 import { applyAtomicStockMovement } from './inventory-stock.helper';
 import type { NotificationsService } from './notifications.service';
+import type { PaymentAlertsService } from './payment-alerts.service';
 
 export interface SaleItemInput {
   productId: string;
@@ -77,7 +78,8 @@ export class SalesService {
     private readonly exchangeRates: ExchangeRateService,
     private readonly notifications: NotificationsService,
     private readonly pdfService: PdfService,
-    private readonly storage: StorageService
+    private readonly storage: StorageService,
+    private readonly paymentAlerts?: PaymentAlertsService
   ) {}
 
   private async prepareSaleLines(items: SaleItemInput[]) {
@@ -160,30 +162,43 @@ export class SalesService {
 
     const { totals, itemsToPersist } = await this.prepareSaleLines(input.items);
 
-    return this.prisma.sale.create({
-      data: {
-        saleCode: generateSaleCode(),
-        sellerId: actor.role === 'VENDEDOR' ? actor.id : client.sellerId,
-        clientId: client.id,
-        saleType: input.saleType,
-        status: 'PENDIENTE_APROBACION',
-        paymentProofUrl,
-        creditCondition,
-        creditLevelId,
-        creditDays,
-        paymentStatus: paymentProofUrl ? 'PAGADA' : 'PENDIENTE_PAGO',
-        subtotalUsd: totals.subtotalUsd,
-        taxUsd: totals.taxUsd,
-        totalUsd: totals.totalUsd,
-        items: {
-          create: itemsToPersist,
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.sale.create({
+        data: {
+          saleCode: generateSaleCode(),
+          sellerId: actor.role === 'VENDEDOR' ? actor.id : client.sellerId,
+          clientId: client.id,
+          saleType: input.saleType,
+          status: 'PENDIENTE_APROBACION',
+          paymentProofUrl,
+          creditCondition,
+          creditLevelId,
+          creditDays,
+          paymentStatus: paymentProofUrl ? 'PAGADA' : 'PENDIENTE_PAGO',
+          subtotalUsd: totals.subtotalUsd,
+          taxUsd: totals.taxUsd,
+          totalUsd: totals.totalUsd,
+          items: {
+            create: itemsToPersist,
+          },
         },
-      },
-      include: {
-        client: true,
-        seller: { select: { id: true, fullName: true, username: true } },
-        items: { include: { product: { select: { id: true, sku: true, name: true } } } },
-      },
+        include: {
+          client: true,
+          seller: { select: { id: true, fullName: true, username: true } },
+          items: { include: { product: { select: { id: true, sku: true, name: true } } } },
+        },
+      });
+
+      if (created.paymentStatus === 'PENDIENTE_PAGO' && this.paymentAlerts) {
+        await this.paymentAlerts.registerPendingForSale(tx, {
+          saleId: created.id,
+          clientId: created.clientId,
+          sellerId: created.sellerId,
+          generatedAt: created.createdAt,
+        });
+      }
+
+      return created;
     });
   }
 
@@ -347,7 +362,7 @@ export class SalesService {
       );
     }
 
-    return this.prisma.sale.update({
+    const updated = await this.prisma.sale.update({
       where: { id: saleId },
       data: {
         paymentProofUrl: finalUrl,
@@ -360,6 +375,12 @@ export class SalesService {
         paymentStatus: true,
       },
     });
+
+    if (this.paymentAlerts) {
+      await this.paymentAlerts.resolveForSale(this.prisma, saleId, 'PAGADA');
+    }
+
+    return updated;
   }
 
   async getDailyBySeller(dateInput?: Date) {
@@ -436,7 +457,7 @@ export class SalesService {
         );
       }
 
-      return this.prisma.sale.update({
+      const rejected = await this.prisma.sale.update({
         where: { id: saleId },
         data: {
           status: 'RECHAZADA',
@@ -444,6 +465,12 @@ export class SalesService {
           approvedAt: new Date(),
         },
       });
+
+      if (this.paymentAlerts) {
+        await this.paymentAlerts.resolveForSale(this.prisma, saleId, 'CANCELADA');
+      }
+
+      return rejected;
     }
 
     const invoiceType: InvoiceType = input.invoiceType ?? 'NOTA_COMUN';
@@ -593,6 +620,10 @@ export class SalesService {
           dueDate,
         },
       });
+
+      if (nextPaymentStatus === 'PAGADA' && this.paymentAlerts) {
+        await this.paymentAlerts.resolveForSale(tx, sale.id, 'PAGADA');
+      }
 
       return { sale: updatedSale, invoice };
     });

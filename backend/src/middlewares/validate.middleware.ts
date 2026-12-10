@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { z, type ZodSchema } from 'zod';
+import { z } from 'zod';
 import { UnprocessableEntityError, type ValidationFieldError } from '../utils/errors';
 
 function formatZodIssues(issues: z.ZodIssue[]): ValidationFieldError[] {
@@ -10,7 +10,7 @@ function formatZodIssues(issues: z.ZodIssue[]): ValidationFieldError[] {
   }));
 }
 
-export function validateBody<T>(schema: ZodSchema<T>) {
+export function validateBody<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -28,7 +28,7 @@ export function validateBody<T>(schema: ZodSchema<T>) {
   };
 }
 
-export function validateQuery<T>(schema: ZodSchema<T>) {
+export function validateQuery<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>) {
   return (req: Request, _res: Response, next: NextFunction): void => {
     const parsed = schema.safeParse(req.query);
     if (!parsed.success) {

@@ -559,6 +559,31 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .set('Authorization', `Bearer ${vendedor1Token}`)
       .expect(403);
 
+    // Vendedor cannot access payment-alerts config or pending list
+    await request(app)
+      .get('/api/payment-alerts/pending')
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(403);
+
+    // Contabilidad can edit payment-alerts threshold X and query pending list organized by days
+    const cfgRes = await request(app)
+      .patch('/api/payment-alerts/config')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .send({ daysThreshold: 4, morningHour: 6, eveningHour: 21 })
+      .expect(200);
+    expect(cfgRes.body.data.daysThreshold).toBe(4);
+
+    const pendingAlertsRes = await request(app)
+      .get('/api/payment-alerts/pending')
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .expect(200);
+    expect(pendingAlertsRes.body.meta.config.daysThreshold).toBe(4);
+
+    await request(app)
+      .post('/api/payment-alerts/check')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .expect(200);
+
     const dashRes = await request(app)
       .get('/api/dashboard/summary')
       .set('Authorization', `Bearer ${superadminToken}`)
