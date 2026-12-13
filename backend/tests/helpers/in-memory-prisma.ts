@@ -39,7 +39,15 @@ function matchesWhere(row: AnyRecord, where?: AnyRecord): boolean {
       if ('gte' in cond && cond.gte !== undefined) {
         if (!(new Date(val) >= new Date(cond.gte))) return false;
       }
+      if ('gt' in cond && cond.gt !== undefined) {
+        if (val instanceof Date || cond.gt instanceof Date) {
+          if (!(new Date(val) > new Date(cond.gt))) return false;
+        } else if (!(Number(val) > Number(cond.gt))) {
+          return false;
+        }
+      }
       if ('lt' in cond && cond.lt !== undefined) {
+        if (val === null || val === undefined) return false;
         if (!(new Date(val) < new Date(cond.lt))) return false;
       }
       if ('lte' in cond && cond.lte !== undefined) {
@@ -119,6 +127,8 @@ export function createInMemoryPrisma(): PrismaClient {
     notifications: new Map<string, AnyRecord>(),
     exchangeRates: new Map<string, AnyRecord>(),
     supportTickets: new Map<string, AnyRecord>(),
+    paymentAlertConfigs: new Map<string, AnyRecord>(),
+    paymentPendingRecords: new Map<string, AnyRecord>(),
   };
 
   const hydrateClient = (c: AnyRecord, include?: AnyRecord) => {
@@ -494,6 +504,16 @@ export function createInMemoryPrisma(): PrismaClient {
         const hydrated = hydrateSale(updated, include);
         return select ? applySelect(hydrated, select) : hydrated;
       },
+      async updateMany({ where, data }: AnyRecord) {
+        let count = 0;
+        for (const [id, row] of db.sales.entries()) {
+          if (matchesWhere(row, where)) {
+            db.sales.set(id, { ...row, ...data, updatedAt: new Date() });
+            count++;
+          }
+        }
+        return { count };
+      },
     },
 
     saleItem: {
@@ -775,6 +795,97 @@ export function createInMemoryPrisma(): PrismaClient {
         };
         db.supportTickets.set(row.id, row);
         return { ...row };
+      },
+    },
+
+    paymentAlertConfig: {
+      async findUnique({ where }: AnyRecord) {
+        return (
+          Array.from(db.paymentAlertConfigs.values()).find((c) => matchesWhere(c, where)) ??
+          null
+        );
+      },
+      async create({ data }: AnyRecord) {
+        const now = new Date();
+        const row: AnyRecord = {
+          id: crypto.randomUUID(),
+          daysThreshold: 5,
+          morningHour: 7,
+          eveningHour: 20,
+          isActive: true,
+          updatedBy: null,
+          createdAt: now,
+          updatedAt: now,
+          ...data,
+        };
+        db.paymentAlertConfigs.set(row.id, row);
+        return { ...row };
+      },
+      async update({ where, data }: AnyRecord) {
+        const existing = db.paymentAlertConfigs.get(where.id);
+        if (!existing) throw new Error('PaymentAlertConfig not found');
+        const updated = { ...existing, ...data, updatedAt: new Date() };
+        db.paymentAlertConfigs.set(updated.id, updated);
+        return { ...updated };
+      },
+    },
+
+    paymentPendingRecord: {
+      async findMany({ where, include }: AnyRecord = {}) {
+        const rows = Array.from(db.paymentPendingRecords.values()).map((r) => ({
+          ...r,
+          _sale: db.sales.get(r.saleId) ?? null,
+        }));
+        const filtered = rows.filter((r) => matchesWhere(r, where));
+        return filtered.map((r) => {
+          const out: AnyRecord = { ...r };
+          delete out._sale;
+          if (include?.sale) {
+            const s = db.sales.get(r.saleId);
+            out.sale = s ? applySelect(s, include.sale.select) : null;
+          }
+          if (include?.client) {
+            const c = db.clients.get(r.clientId);
+            out.client = c ? applySelect(c, include.client.select) : null;
+          }
+          if (include?.seller) {
+            const u = db.users.get(r.sellerId);
+            out.seller = u ? applySelect(u, include.seller.select) : null;
+          }
+          return out;
+        });
+      },
+      async create({ data }: AnyRecord) {
+        const now = new Date();
+        const row: AnyRecord = {
+          id: crypto.randomUUID(),
+          status: 'PENDIENTE',
+          generatedAt: now,
+          lastAlertedAt: null,
+          resolvedAt: null,
+          createdAt: now,
+          updatedAt: now,
+          ...data,
+        };
+        db.paymentPendingRecords.set(row.id, row);
+        return { ...row };
+      },
+      async update({ where, data }: AnyRecord) {
+        const existing = db.paymentPendingRecords.get(where.id);
+        if (!existing) throw new Error('PaymentPendingRecord not found');
+        const updated = { ...existing, ...data, updatedAt: new Date() };
+        db.paymentPendingRecords.set(updated.id, updated);
+        return { ...updated };
+      },
+      async updateMany({ where, data }: AnyRecord) {
+        let count = 0;
+        for (const [id, row] of db.paymentPendingRecords.entries()) {
+          if (matchesWhere(row, where)) {
+            db.paymentPendingRecords.set(id, { ...row, ...data, updatedAt: new Date() });
+            count++;
+          }
+        }
+        return { count };
       },
     },
 

@@ -10,6 +10,7 @@ import {
 import type { ClientsService } from '../services/clients.service';
 import type { CreditLevelsService } from '../services/credit-levels.service';
 import type { ReturnsService } from '../services/returns.service';
+import type { UsersService } from '../services/users.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { parsePagination } from '../utils/pagination';
 import { sendCreated, sendPaginated, sendSuccess } from '../utils/response';
@@ -78,8 +79,24 @@ export function createClientsRouter(
   return router;
 }
 
-export function createSellersRouter(clientsService: ClientsService): Router {
+export function createSellersRouter(
+  clientsService: ClientsService,
+  usersService: UsersService
+): Router {
   const router = Router();
+
+  router.get(
+    '/',
+    requireRoles('CONTABILIDAD', 'SUPERADMIN'),
+    asyncHandler(async (req, res) => {
+      const { page, perPage, skip, take } = parsePagination(req.query as Record<string, unknown>);
+      const { items, total } = await usersService.listUsers(skip, take, {
+        role: 'VENDEDOR',
+        includeInactive: req.query.includeInactive === 'true',
+      });
+      return sendPaginated(res, req, items, total, page, perPage);
+    })
+  );
 
   router.get(
     '/:id/clients',

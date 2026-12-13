@@ -25,6 +25,7 @@ import {
 import type { ExchangeRateService } from './exchange-rate.service';
 import { applyAtomicStockMovement } from './inventory-stock.helper';
 import type { NotificationsService } from './notifications.service';
+import type { PaymentAlertsService } from './payment-alerts.service';
 
 export interface SaleItemInput {
   productId: string;
@@ -77,7 +78,8 @@ export class SalesService {
     private readonly exchangeRates: ExchangeRateService,
     private readonly notifications: NotificationsService,
     private readonly pdfService: PdfService,
-    private readonly storage: StorageService
+    private readonly storage: StorageService,
+    private readonly paymentAlerts?: PaymentAlertsService
   ) {}
 
   private async prepareSaleLines(items: SaleItemInput[]) {
@@ -160,30 +162,43 @@ export class SalesService {
 
     const { totals, itemsToPersist } = await this.prepareSaleLines(input.items);
 
-    return this.prisma.sale.create({
-      data: {
-        saleCode: generateSaleCode(),
-        sellerId: actor.role === 'VENDEDOR' ? actor.id : client.sellerId,
-        clientId: client.id,
-        saleType: input.saleType,
-        status: 'PENDIENTE_APROBACION',
-        paymentProofUrl,
-        creditCondition,
-        creditLevelId,
-        creditDays,
-        paymentStatus: paymentProofUrl ? 'PAGADA' : 'PENDIENTE_PAGO',
-        subtotalUsd: totals.subtotalUsd,
-        taxUsd: totals.taxUsd,
-        totalUsd: totals.totalUsd,
-        items: {
-          create: itemsToPersist,
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.sale.create({
+        data: {
+          saleCode: generateSaleCode(),
+          sellerId: actor.role === 'VENDEDOR' ? actor.id : client.sellerId,
+          clientId: client.id,
+          saleType: input.saleType,
+          status: 'PENDIENTE_APROBACION',
+          paymentProofUrl,
+          creditCondition,
+          creditLevelId,
+          creditDays,
+          paymentStatus: paymentProofUrl ? 'PAGADA' : 'PENDIENTE_PAGO',
+          subtotalUsd: totals.subtotalUsd,
+          taxUsd: totals.taxUsd,
+          totalUsd: totals.totalUsd,
+          items: {
+            create: itemsToPersist,
+          },
         },
-      },
-      include: {
-        client: true,
-        seller: { select: { id: true, fullName: true, username: true } },
-        items: { include: { product: { select: { id: true, sku: true, name: true } } } },
-      },
+        include: {
+          client: true,
+          seller: { select: { id: true, fullName: true, username: true } },
+          items: { include: { product: { select: { id: true, sku: true, name: true } } } },
+        },
+      });
+
+      if (created.paymentStatus === 'PENDIENTE_PAGO' && this.paymentAlerts) {
+        await this.paymentAlerts.registerPendingForSale(tx, {
+          saleId: created.id,
+          clientId: created.clientId,
+          sellerId: created.sellerId,
+          generatedAt: created.createdAt,
+        });
+      }
+
+      return created;
     });
   }
 
@@ -347,7 +362,7 @@ export class SalesService {
       );
     }
 
-    return this.prisma.sale.update({
+    const updated = await this.prisma.sale.update({
       where: { id: saleId },
       data: {
         paymentProofUrl: finalUrl,
@@ -360,6 +375,12 @@ export class SalesService {
         paymentStatus: true,
       },
     });
+
+    if (this.paymentAlerts) {
+      await this.paymentAlerts.resolveForSale(this.prisma, saleId, 'PAGADA');
+    }
+
+    return updated;
   }
 
   async getDailyBySeller(dateInput?: Date) {
@@ -436,7 +457,7 @@ export class SalesService {
         );
       }
 
-      return this.prisma.sale.update({
+      const rejected = await this.prisma.sale.update({
         where: { id: saleId },
         data: {
           status: 'RECHAZADA',
@@ -444,6 +465,12 @@ export class SalesService {
           approvedAt: new Date(),
         },
       });
+
+      if (this.paymentAlerts) {
+        await this.paymentAlerts.resolveForSale(this.prisma, saleId, 'CANCELADA');
+      }
+
+      return rejected;
     }
 
     const invoiceType: InvoiceType = input.invoiceType ?? 'NOTA_COMUN';
@@ -463,6 +490,16 @@ export class SalesService {
         throw new ConflictError(
           `Cannot approve sale in status ${lockedSale.status}`,
           'invalid_sale_state'
+        );
+      }
+
+      const pendingEditRequest = await tx.editRequest.findFirst({
+        where: { saleId, status: 'PENDIENTE' },
+      });
+      if (pendingEditRequest) {
+        throw new ConflictError(
+          'Sale is locked for billing while an edit request is pending review',
+          'sale_has_pending_edit_request'
         );
       }
 
@@ -584,8 +621,57 @@ export class SalesService {
         },
       });
 
+      if (nextPaymentStatus === 'PAGADA' && this.paymentAlerts) {
+        await this.paymentAlerts.resolveForSale(tx, sale.id, 'PAGADA');
+      }
+
       return { sale: updatedSale, invoice };
     });
+  }
+
+  async confirmDelivery(saleId: string, actor: AuthenticatedUser, deliveredAt: Date = new Date()) {
+    const sale = await this.prisma.sale.findUnique({ where: { id: saleId } });
+    if (!sale) {
+      throw new NotFoundError('Sale not found', 'sale_not_found');
+    }
+
+    if (actor.role === 'VENDEDOR' && sale.sellerId !== actor.id) {
+      throw new ForbiddenError('You can only confirm delivery for your own sales', 'forbidden');
+    }
+
+    if (sale.status !== 'APROBADA_NOTA_COMUN' && sale.status !== 'APROBADA_NOTA_FISCAL') {
+      throw new ConflictError(
+        'Delivery can only be confirmed for approved sales',
+        'invalid_sale_state'
+      );
+    }
+
+    return this.prisma.sale.update({
+      where: { id: saleId },
+      data: { deliveredAt },
+      select: {
+        id: true,
+        saleCode: true,
+        status: true,
+        approvedAt: true,
+        deliveredAt: true,
+      },
+    });
+  }
+
+  async markOverdueCreditSales(referenceDate: Date = new Date()): Promise<number> {
+    const todayUtc = toUtcDateOnly(referenceDate);
+    const result = await this.prisma.sale.updateMany({
+      where: {
+        paymentStatus: 'PENDIENTE_PAGO',
+        creditDays: { gt: 0 },
+        dueDate: { lt: todayUtc },
+      },
+      data: {
+        paymentStatus: 'VENCIDA',
+      },
+    });
+    return result.count;
   }
 
   async getInvoicePdf(invoiceId: string, actor: AuthenticatedUser) {

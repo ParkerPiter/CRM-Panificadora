@@ -225,6 +225,13 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .set('Authorization', `Bearer ${vendedor1Token}`)
       .expect(200);
     expect(ownClients.body.data).toHaveLength(1);
+
+    // Contabilidad can list all sellers (even those with zero activity)
+    const sellersList = await request(app)
+      .get('/api/sellers')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .expect(200);
+    expect(sellersList.body.data.length).toBeGreaterThanOrEqual(2);
   });
 
   it('handles full sales, adicionales, atomic stock deduction, exchange rate freezing, PDF, and edit requests', async () => {
@@ -307,7 +314,7 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     expect(saleRes.body.data.taxUsd).toBe(2.4); // 15*0.16 + 6*0 = 2.4
     expect(saleRes.body.data.totalUsd).toBe(23.4);
 
-    // Vendedor requests edit -> status becomes EDICION_HABILITADA
+    // Vendedor requests edit -> sale stays PENDIENTE_APROBACION (locked for billing AND seller cannot edit until approved)
     const editReqRes = await request(app)
       .post(`/api/sales/${saleId}/edit-request`)
       .set('Authorization', `Bearer ${vendedor1Token}`)
@@ -315,7 +322,14 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .expect(201);
     const editReqId = editReqRes.body.data.id;
 
-    // Contabilidad cannot approve sale while EDICION_HABILITADA
+    // Seller cannot edit before decision
+    await request(app)
+      .patch(`/api/sales/${saleId}`)
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .send({ items: [{ productId: product1Id, quantity: 16 }] })
+      .expect(409);
+
+    // Contabilidad cannot approve sale while edit request is PENDIENTE
     await request(app)
       .post(`/api/sales/${saleId}/approve`)
       .set('Authorization', `Bearer ${contabilidadToken}`)
@@ -443,7 +457,7 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     expect(proofRes.body.data.paymentStatus).toBe('PAGADA');
     expect(proofRes.body.data.paymentProofUrl).toContain('/api/storage/proofs/');
 
-    // Approve as NOTA_FISCAL
+    // Approve as NOTA_FISCAL -> must still generate Nota Común PDF and record NOTA_FISCAL in DB
     const approveRes = await request(app)
       .post(`/api/sales/${adicSaleId}/approve`)
       .set('Authorization', `Bearer ${contabilidadToken}`)
@@ -451,6 +465,21 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .expect(200);
     expect(approveRes.body.data.sale.status).toBe('APROBADA_NOTA_FISCAL');
     expect(approveRes.body.data.sale.dueDate).not.toBeNull();
+    expect(approveRes.body.data.invoice.invoiceType).toBe('NOTA_FISCAL');
+    expect(approveRes.body.data.invoice.pdfUrl).toContain('.pdf');
+
+    const fiscalPdfRes = await request(app)
+      .get(`/api/invoices/${approveRes.body.data.invoice.id}/pdf`)
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(200);
+    expect(fiscalPdfRes.headers['content-type']).toContain('application/pdf');
+    expect(fiscalPdfRes.body.subarray(0, 4).toString()).toBe('%PDF');
+
+    // Confirm delivery explicitly for 5-day return window
+    await request(app)
+      .post(`/api/sales/${adicSaleId}/deliver`)
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(200);
 
     // Check eligible sales for return (within 5 days)
     const eligibleRes = await request(app)
@@ -529,6 +558,31 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .get('/api/dashboard/summary')
       .set('Authorization', `Bearer ${vendedor1Token}`)
       .expect(403);
+
+    // Vendedor cannot access payment-alerts config or pending list
+    await request(app)
+      .get('/api/payment-alerts/pending')
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(403);
+
+    // Contabilidad can edit payment-alerts threshold X and query pending list organized by days
+    const cfgRes = await request(app)
+      .patch('/api/payment-alerts/config')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .send({ daysThreshold: 4, morningHour: 6, eveningHour: 21 })
+      .expect(200);
+    expect(cfgRes.body.data.daysThreshold).toBe(4);
+
+    const pendingAlertsRes = await request(app)
+      .get('/api/payment-alerts/pending')
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .expect(200);
+    expect(pendingAlertsRes.body.meta.config.daysThreshold).toBe(4);
+
+    await request(app)
+      .post('/api/payment-alerts/check')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .expect(200);
 
     const dashRes = await request(app)
       .get('/api/dashboard/summary')

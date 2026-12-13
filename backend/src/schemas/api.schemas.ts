@@ -184,3 +184,29 @@ export const ReturnsFilterQuerySchema = z.object({
   clientId: z.string().uuid().optional(),
   sellerId: z.string().uuid().optional(),
 });
+
+export const UpdatePaymentAlertConfigSchema = z
+  .object({
+    daysThreshold: z.number().int().min(1).max(365).optional(),
+    morningHour: z.number().int().min(0).max(11).optional(),
+    eveningHour: z.number().int().min(12).max(23).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.daysThreshold !== undefined ||
+      data.morningHour !== undefined ||
+      data.eveningHour !== undefined ||
+      data.isActive !== undefined,
+    { message: 'At least one configuration field must be provided' }
+  );
+
+export const PendingPaymentAlertsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  per_page: z.coerce.number().int().min(1).max(100).default(20),
+  sort: z.enum(['desc', 'asc']).default('desc'),
+  onlyExceeded: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+});
