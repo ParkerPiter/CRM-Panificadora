@@ -180,6 +180,16 @@ export function createDashboardRouter(dashboardService: DashboardService): Route
     })
   );
 
+  router.get(
+    '/clients-summary',
+    requireRoles('CONTABILIDAD', 'SUPERADMIN'),
+    asyncHandler(async (req, res) => {
+      const sellerId = typeof req.query.sellerId === 'string' ? req.query.sellerId : undefined;
+      const summary = await dashboardService.getClientsSummary(sellerId);
+      return sendSuccess(res, summary);
+    })
+  );
+
   return router;
 }
 
