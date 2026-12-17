@@ -142,6 +142,21 @@ export function createInMemoryPrisma(): PrismaClient {
         ? applySelect(seller, include.seller.select)
         : null;
     }
+    if (include?.sales) {
+      const clientSales = Array.from(db.sales.values()).filter(
+        (s) => s.clientId === c.id && matchesWhere(s, include.sales.where)
+      );
+      out.sales = clientSales.map((s) => {
+        const mapped = include.sales.select ? applySelect(s, include.sales.select) : { ...s };
+        if (include.sales.select?.invoice) {
+          const inv = Array.from(db.invoices.values()).find((i) => i.saleId === s.id) ?? null;
+          mapped.invoice = inv
+            ? applySelect(inv, include.sales.select.invoice.select)
+            : null;
+        }
+        return mapped;
+      });
+    }
     return out;
   };
 

@@ -591,6 +591,19 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     expect(dashRes.body.data.todaySales.count).toBeGreaterThanOrEqual(2);
     expect(dashRes.body.data.lowStockAlerts.length).toBeGreaterThanOrEqual(1);
 
+    // Contabilidad and Superadmin can access clients-summary; Vendedor is forbidden
+    await request(app)
+      .get('/api/dashboard/clients-summary')
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(403);
+
+    const clientsSummaryRes = await request(app)
+      .get('/api/dashboard/clients-summary')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .expect(200);
+    expect(clientsSummaryRes.body.data.kpis.totalActiveClients).toBeGreaterThanOrEqual(2);
+    expect(clientsSummaryRes.body.data.crossTab.rows).toHaveLength(4);
+
     // Submit support ticket
     const supportRes = await request(app)
       .post('/api/support')
