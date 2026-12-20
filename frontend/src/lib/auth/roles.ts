@@ -16,6 +16,7 @@ export const ROUTE_ACCESS = {
   "/dashboard/vendedores": ["SUPERADMIN", "CONTABILIDAD"],
   "/dashboard/cartera": ["SUPERADMIN", "CONTABILIDAD", "VENDEDOR"],
   "/dashboard/facturacion": ["SUPERADMIN", "CONTABILIDAD"],
+  "/dashboard/alertas-pago": ["SUPERADMIN", "CONTABILIDAD"],
   "/dashboard/ventas": ["SUPERADMIN", "VENDEDOR"],
   "/dashboard/ventas/nueva": ["SUPERADMIN", "VENDEDOR"],
   // Contabilidad abre el detalle desde Facturación, Vendedores o una notificación.

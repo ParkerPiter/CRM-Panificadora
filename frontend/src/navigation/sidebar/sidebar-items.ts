@@ -1,5 +1,6 @@
 import {
   Bell,
+  BellRing,
   CalendarClock,
   LayoutDashboard,
   LifeBuoy,
@@ -83,6 +84,7 @@ export const sidebarItems: NavGroup[] = [
       { id: "sales", title: "Ventas", url: "/dashboard/ventas", icon: ShoppingCart },
       { id: "returns", title: "Devoluciones", url: "/dashboard/devoluciones", icon: Undo2 },
       { id: "billing", title: "Facturación", url: "/dashboard/facturacion", icon: ReceiptText },
+      { id: "payment-alerts", title: "Alertas de pago", url: "/dashboard/alertas-pago", icon: BellRing },
     ],
   },
   {

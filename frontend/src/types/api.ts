@@ -186,6 +186,8 @@ export interface ApiSaleDetail extends Omit<ApiSaleListItem, "client" | "seller"
   creditDays: number;
   dueDate: string | null;
   approvedAt: string | null;
+  /** El backend lo fija al aprobar; confirmar la entrega lo sobrescribe. */
+  deliveredAt: string | null;
   paymentProofUrl: string | null;
   client: Omit<ApiClient, "seller">;
   seller: ApiSellerRef;
@@ -227,7 +229,8 @@ export type NotificationType =
   | "LOW_STOCK"
   | "DEVOLUCION"
   | "CLIENT_NO_CREDIT"
-  | "CLIENT_CREDIT_UPDATED";
+  | "CLIENT_CREDIT_UPDATED"
+  | "PAYMENT_OVERDUE";
 
 export interface ApiNotification {
   id: string;
@@ -255,5 +258,63 @@ export interface ApiDailySales {
     totalBs: number;
     clientsServed: { id: string; name: string; taxId: string }[];
     sales: Omit<ApiSaleListItem, "invoice">[];
+  }[];
+}
+
+/** GET/PATCH /api/payment-alerts/config: la única alerta de pago pendiente. */
+export interface ApiPaymentAlertConfig {
+  daysThreshold: number;
+  morningHour: number;
+  eveningHour: number;
+  isActive: boolean;
+}
+
+export type PaymentAlertStatus = "PENDIENTE" | "ALERTADA";
+
+/** GET /api/payment-alerts/pending */
+export interface ApiPendingPayment {
+  id: string;
+  saleId: string;
+  saleCode: string;
+  saleStatus: SaleStatus;
+  paymentStatus: PaymentStatus;
+  alertStatus: PaymentAlertStatus;
+  creditCondition: string;
+  creditDays: number;
+  totalUsd: number;
+  client: { id: string; name: string; taxId: string; phone: string };
+  seller: { id: string; fullName: string; username: string };
+  generatedAt: string;
+  lastAlertedAt: string | null;
+  pendingDays: number;
+  exceedsThreshold: boolean;
+}
+
+/** GET /api/dashboard/clients-summary */
+export interface ApiClientsSummary {
+  kpis: {
+    totalActiveClients: number;
+    soloFacturaFiscal: number;
+    soloNotaDespacho: number;
+    ambosDocumentos: number;
+    sinDefinir: number;
+  };
+  paymentConditions: string[];
+  crossTab: {
+    rows: {
+      modalidad: string;
+      byPaymentCondition: Record<string, number>;
+      totalClients: number;
+      participationPct: number;
+    }[];
+  };
+  bySeller: {
+    sellerId: string;
+    sellerName: string;
+    totalClients: number;
+    facturaFiscal: number;
+    notaDespacho: number;
+    ambos: number;
+    pendiente: number;
   }[];
 }

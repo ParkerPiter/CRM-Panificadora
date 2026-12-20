@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 
-import { getDashboardSummary } from "@/server/data/dashboard";
+import { getClientsSummary, getDashboardSummary } from "@/server/data/dashboard";
 import { listSales } from "@/server/data/sales";
 import { requireAccess } from "@/server/session";
 
+import { ClientsSummary } from "./_components/clients-summary";
 import { KpiCards } from "./_components/kpi-cards";
 import { LowStockAlerts } from "./_components/low-stock-alerts";
 import { OperationalQueues } from "./_components/operational-queues";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Dashboard | Panificadora Santa Cruz"
 
 export default async function Page() {
   await requireAccess("/dashboard/crm");
-  const [summary, sales] = await Promise.all([getDashboardSummary(), listSales()]);
+  const [summary, sales, clients] = await Promise.all([getDashboardSummary(), listSales(), getClientsSummary()]);
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
@@ -24,6 +25,7 @@ export default async function Page() {
         <LowStockAlerts products={summary.lowStockAlerts} />
         <OperationalQueues queues={summary.operationalQueues} />
       </div>
+      <ClientsSummary summary={clients} />
       <RecentOrders sales={sales.data} />
     </div>
   );

@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 export type ActionResult =
-  | { ok: true; warning?: string; id?: string }
+  | { ok: true; warning?: string; id?: string; message?: string }
   | { ok: false; code: string; message: string; fieldErrors?: Record<string, string> };
 
 export const INVALID_FORM: ActionResult = {

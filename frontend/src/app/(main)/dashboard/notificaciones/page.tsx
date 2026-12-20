@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NotificationTypeBadge } from "@/components/notifications/notification-type";
 import { formatDate } from "@/lib/format";
 import { cn } from "cn";
 import { listNotifications } from "@/server/data/notifications";
@@ -17,6 +18,8 @@ export const metadata: Metadata = { title: "Notificaciones | Panificadora Santa 
 /** A dónde lleva cada aviso, si el rol puede abrirlo. */
 function linkFor({ type, referenceId }: ApiNotification, role: UserRole) {
   if (type === "EDIT_DECISION" && referenceId) return { href: `/dashboard/ventas/${referenceId}`, label: "Ver venta" };
+  // Aquí el referenceId es la venta; en EDIT_REQUEST es la solicitud.
+  if (type === "PAYMENT_OVERDUE" && referenceId) return { href: `/dashboard/ventas/${referenceId}`, label: "Ver venta" };
   if (type === "DEVOLUCION") return { href: "/dashboard/devoluciones", label: "Ver devoluciones" };
   if (type === "LOW_STOCK" && role !== "VENDEDOR") return { href: "/dashboard/inventario", label: "Ver inventario" };
   if (type === "CLIENT_NO_CREDIT" || type === "CLIENT_CREDIT_UPDATED") {
@@ -64,7 +67,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
                   {!notification.isRead && (
                     <span className="bg-primary mt-1.5 size-2 shrink-0 rounded-full" aria-hidden="true" />
                   )}
-                  <div className="min-w-0 break-words">
+                  <div className="flex min-w-0 flex-col items-start gap-1 break-words">
+                    <NotificationTypeBadge type={notification.type} />
                     <h2 className={cn(!notification.isRead && "font-medium")}>
                       {!notification.isRead && <span className="sr-only">Sin leer: </span>}
                       {notification.title}

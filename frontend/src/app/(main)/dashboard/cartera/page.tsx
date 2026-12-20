@@ -3,38 +3,25 @@ import type { Metadata } from "next";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { listClients } from "@/server/data/clients";
 import { listCreditLevels } from "@/server/data/credit-levels";
-import { listUsers } from "@/server/data/users";
+import { listSellers } from "@/server/data/sellers";
 import { requireAccess } from "@/server/session";
-import type { ApiClient, ApiSellerRef } from "@/types/api";
 
 import { ClientDialog } from "./_components/client-dialog";
 import { ClientsTable } from "./_components/clients-table";
 
 export const metadata: Metadata = { title: "Cartera de clientes | Panificadora Santa Cruz" };
 
-/**
- * Solo el Superadmin puede listar usuarios. Contabilidad toma los vendedores de la propia cartera,
- * así que no ve a quien todavía no tiene clientes.
- */
-async function getSellers(isSuperadmin: boolean, clients: ApiClient[]): Promise<ApiSellerRef[]> {
-  if (isSuperadmin) {
-    const users = await listUsers({ role: "VENDEDOR" });
-    return users.data.map(({ id, fullName, username }) => ({ id, fullName, username }));
-  }
-  return [...new Map(clients.map((client) => [client.seller.id, client.seller])).values()];
-}
-
 export default async function Page({ searchParams }: { searchParams: Promise<{ vendedor?: string }> }) {
   const { user } = await requireAccess("/dashboard/cartera");
   const isSeller = user.role === "VENDEDOR";
 
   // El backend impide que un vendedor consulte clientes ajenos.
-  const [clients, creditLevels, { vendedor }] = await Promise.all([
+  const [clients, creditLevels, sellers, { vendedor }] = await Promise.all([
     listClients(isSeller ? { sellerId: user.id } : {}),
     listCreditLevels(),
+    isSeller ? undefined : listSellers(),
     searchParams,
   ]);
-  const sellers = isSeller ? undefined : await getSellers(user.role === "SUPERADMIN", clients.data);
 
   return (
     <Card>

@@ -42,6 +42,7 @@ export function SellerDayCard({ day }: { day: ApiDailySales["sellers"][number] }
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent className="flex flex-col gap-3 border-t p-3 text-sm">
+          {sales.length === 0 && <p className="text-muted-foreground">Sin ventas este día.</p>}
           <ul className="flex flex-col divide-y">
             {sales.map((sale) => (
               <li key={sale.id} className="flex flex-col gap-1 py-2 first:pt-0 sm:flex-row sm:items-center sm:gap-3">

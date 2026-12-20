@@ -47,7 +47,7 @@ export function ConfirmAction({
   const onConfirm = () => {
     startTransition(async () => {
       const result = await action();
-      if (result.ok) toast.success(success);
+      if (result.ok) toast.success(result.message ?? success);
       else toast.error(result.message);
     });
   };

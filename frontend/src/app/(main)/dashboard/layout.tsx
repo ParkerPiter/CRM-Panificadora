@@ -7,9 +7,11 @@ import { cn } from "cn";
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { countExceeded } from "@/server/data/payment-alerts";
 import { getPreference } from "@/server/server-actions";
 import { getSession } from "@/server/session";
 
+import { PaymentAlertsNotice } from "./_components/payment-alerts-notice";
 import { AccountMenu } from "./_components/header/account-menu";
 import { LayoutControls } from "./_components/header/layout-controls";
 import { NotificationBell } from "./_components/header/notification-bell";
@@ -20,9 +22,12 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
   const cookieStore = await cookies();
   const { user } = await getSession();
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
-  const [variant, collapsible] = await Promise.all([
+  const canSeePaymentAlerts = user.role !== "VENDEDOR";
+  const [variant, collapsible, overdue] = await Promise.all([
     getPreference("sidebar_variant"),
     getPreference("sidebar_collapsible"),
+    // Es un aviso de cortesía: si falla no debe tumbar la pantalla.
+    canSeePaymentAlerts ? countExceeded().catch(() => 0) : 0,
   ]);
 
   return (
@@ -34,6 +39,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         } as React.CSSProperties
       }
     >
+      {canSeePaymentAlerts && <PaymentAlertsNotice count={overdue} />}
       <AppSidebar user={user} variant={variant} collapsible={collapsible} />
       <SidebarInset
         className={cn(

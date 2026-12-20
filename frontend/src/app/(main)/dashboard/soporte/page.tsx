@@ -8,16 +8,16 @@ import { SupportForm } from "./_components/support-form";
 export const metadata: Metadata = { title: "Soporte | Panificadora Santa Cruz" };
 
 export default async function Page() {
-  await requireAccess("/dashboard/soporte");
+  const { user } = await requireAccess("/dashboard/soporte");
 
   return (
     <Card className="mx-auto w-full max-w-xl">
       <CardHeader>
         <CardTitle className="text-xl">Soporte técnico</CardTitle>
-        <CardDescription>Cuenta el problema. Tu nombre, rol y correo se adjuntan solos.</CardDescription>
+        <CardDescription>Tu reporte le llega al desarrollador. Tu rol y correo se adjuntan solos.</CardDescription>
       </CardHeader>
       <CardContent>
-        <SupportForm />
+        <SupportForm creatorName={user.fullName} />
       </CardContent>
     </Card>
   );

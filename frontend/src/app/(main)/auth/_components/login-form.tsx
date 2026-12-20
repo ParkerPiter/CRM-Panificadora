@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { type LoginInput, loginSchema } from "@/lib/schemas/auth";
+import { PAYMENT_NOTICE_KEY } from "@/lib/session-notice";
 import { loginAction } from "@/server/session-actions";
 
 export function LoginForm() {
@@ -23,6 +24,7 @@ export function LoginForm() {
   const onSubmit = (values: LoginInput) => {
     startTransition(async () => {
       // Si las credenciales son correctas la acción redirige y no devuelve nada.
+      sessionStorage.removeItem(PAYMENT_NOTICE_KEY); // el aviso de pagos vuelve a salir en este inicio de sesión
       const result = await loginAction(values);
       if (result && !result.ok) showActionError(result, form);
     });
