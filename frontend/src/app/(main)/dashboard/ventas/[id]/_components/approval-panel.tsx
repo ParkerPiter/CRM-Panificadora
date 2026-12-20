@@ -10,7 +10,7 @@ import type { InvoiceType } from "@/types/api";
 import { approveSaleAction, rejectSaleAction } from "../../actions";
 
 const INVOICE_LABELS: Record<InvoiceType, string> = {
-  NOTA_COMUN: "Nota común",
+  NOTA_COMUN: "Nota de despacho",
   NOTA_FISCAL: "Nota fiscal",
 };
 

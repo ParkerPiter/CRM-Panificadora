@@ -11,7 +11,9 @@ import { requireAccess } from "@/server/session";
 import { SaleWizard } from "../../_components/sale-wizard";
 import { getSaleOr404 } from "../get-sale-or-404";
 
-export const metadata: Metadata = { title: "Editar venta | Panificadora Santa Cruz" };
+export const metadata: Metadata = {
+  title: "Editar venta | Panificadora Santa Cruz",
+};
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await requireAccess("/dashboard/ventas/nueva");
@@ -39,6 +41,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             saleType: sale.saleType,
             quantities: Object.fromEntries(sale.items.map((item) => [item.productId, String(Number(item.quantity))])),
             hasProof: hasProof(sale.paymentProofUrl),
+            proofUrl: sale.paymentProofUrl,
           }}
         />
       </CardContent>

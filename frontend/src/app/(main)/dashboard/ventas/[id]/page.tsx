@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ArrowLeft, FileText, Paperclip, Pencil } from "lucide-react";
+import { ArrowLeft, Lock, Pencil } from "lucide-react";
 
+import { InvoicePreview } from "@/components/sales/invoice-preview";
+import { ProofPreview } from "@/components/sales/proof-preview";
 import { PaymentStatusBadge, SaleStatusBadge } from "@/components/sales/status-badges";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -18,11 +21,14 @@ import type { EditRequestStatus } from "@/types/api";
 import { EditDecisionButtons } from "../_components/edit-decision-buttons";
 import { ExchangeRateDialog } from "../_components/exchange-rate-dialog";
 import { ApprovalPanel } from "./_components/approval-panel";
+import { DeliveryButton } from "./_components/delivery-button";
 import { EditRequestDialog } from "./_components/edit-request-dialog";
 import { ProofUpload } from "./_components/proof-upload";
 import { getSaleOr404 } from "./get-sale-or-404";
 
-export const metadata: Metadata = { title: "Detalle de venta | Panificadora Santa Cruz" };
+export const metadata: Metadata = {
+  title: "Detalle de venta | Panificadora Santa Cruz",
+};
 
 const EDIT_LABELS: Record<EditRequestStatus, string> = {
   PENDIENTE: "Pendiente",
@@ -31,7 +37,10 @@ const EDIT_LABELS: Record<EditRequestStatus, string> = {
 };
 
 // El vencimiento es una fecha sin hora: se formatea en UTC para que no retroceda un día.
-const dueDateFormatter = new Intl.DateTimeFormat("es-VE", { dateStyle: "medium", timeZone: "UTC" });
+const dueDateFormatter = new Intl.DateTimeFormat("es-VE", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -52,12 +61,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const canSell = user.role !== "CONTABILIDAD";
   const pending = pendingEditRequest(sale);
   const awaitingApproval = sale.status === "PENDIENTE_APROBACION";
+  const isApproved = sale.status === "APROBADA_NOTA_COMUN" || sale.status === "APROBADA_NOTA_FISCAL";
   const proofLoaded = hasProof(sale.paymentProofUrl);
-  const rate = canApprove && awaitingApproval ? await getTodayRate() : null;
+  // Con una solicitud de edición pendiente el backend no deja facturar: no se ofrece la aprobación.
+  const canBill = canApprove && awaitingApproval && !pending;
+  const rate = canBill ? await getTodayRate() : null;
   const bsPreview =
     rate &&
     totalInBs(
-      sale.items.map((item) => ({ subtotalUsd: Number(item.subtotalUsd), taxRate: Number(item.taxRate) })),
+      sale.items.map((item) => ({ subtotalUsd: Number(item.subtotalUsd) })),
       rate.usdToBs,
     );
   const showUpload = canSell && sale.status !== "RECHAZADA" && (!proofLoaded || awaitingApproval);
@@ -109,7 +121,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
                 {item.product.name}
                 <span className="text-muted-foreground block">
                   {Number(item.quantity)} × {formatUsdPrice(item.unitPriceUsd)}
-                  {Number(item.taxRate) > 0 ? ` · IVA ${Number(item.taxRate)}%` : " · exento"}
                 </span>
               </span>
               <span className="tabular-nums">{formatUsd(item.subtotalUsd)}</span>
@@ -122,10 +133,13 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
             <dt className="text-muted-foreground">Subtotal</dt>
             <dd>{formatUsd(sale.subtotalUsd)}</dd>
           </div>
-          <div className="flex justify-between">
-            <dt className="text-muted-foreground">IVA</dt>
-            <dd>{formatUsd(sale.taxUsd)}</dd>
-          </div>
+          {/* Solo las ventas anteriores a quitar el IVA lo traen. */}
+          {Number(sale.taxUsd) > 0 && (
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">IVA</dt>
+              <dd>{formatUsd(sale.taxUsd)}</dd>
+            </div>
+          )}
           <div className="flex justify-between text-base font-medium">
             <dt>Total</dt>
             <dd>{formatUsd(sale.totalUsd)}</dd>
@@ -139,33 +153,23 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </dl>
 
         <div className="flex flex-wrap gap-2">
-          {proofLoaded && (
-            <Button asChild variant="outline">
-              <a href={`/dashboard/ventas/${sale.id}/comprobante`} target="_blank" rel="noreferrer">
-                <Paperclip />
-                Ver comprobante
-              </a>
-            </Button>
-          )}
-          {sale.invoice && (
-            <Button asChild variant="outline">
-              <a href={`/dashboard/ventas/${sale.id}/factura`} target="_blank" rel="noreferrer">
-                <FileText />
-                PDF {sale.invoice.invoiceCode}
-              </a>
-            </Button>
-          )}
+          {sale.invoice && <InvoicePreview saleId={sale.id} invoiceCode={sale.invoice.invoiceCode} />}
+          {isApproved && <DeliveryButton saleId={sale.id} saleCode={sale.saleCode} />}
         </div>
+        {proofLoaded && !showUpload && (
+          <div className="flex flex-col gap-2">
+            <h2 className="text-sm font-medium">Captura de pago</h2>
+            <ProofPreview saleId={sale.id} url={sale.paymentProofUrl} />
+          </div>
+        )}
         {!proofLoaded && (
           <p className="text-muted-foreground">
-            {sale.paymentProofUrl === PENDING_PROOF
-              ? "El comprobante no llegó a subirse."
-              : "Sin comprobante de pago."}
+            {sale.paymentProofUrl === PENDING_PROOF ? "El comprobante no llegó a subirse." : "Sin comprobante de pago."}
           </p>
         )}
-        {showUpload && <ProofUpload saleId={sale.id} replace={proofLoaded} />}
+        {showUpload && <ProofUpload saleId={sale.id} url={proofLoaded ? sale.paymentProofUrl : null} />}
 
-        {canApprove && rate && (
+        {canBill && rate && (
           <>
             <Separator />
             <section className="flex flex-col gap-3" aria-labelledby="approval-title">
@@ -174,7 +178,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               </h2>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p>
-                  Tasa de hoy {rate.usdToBs} · Total <strong className="font-medium">{formatBs(String(bsPreview))}</strong>
+                  Tasa de hoy {rate.usdToBs} · Total{" "}
+                  <strong className="font-medium">{formatBs(String(bsPreview))}</strong>
                 </p>
                 {user.role === "SUPERADMIN" && <ExchangeRateDialog rate={rate.usdToBs} />}
               </div>
@@ -183,7 +188,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </>
         )}
 
-        {sale.status === "EDICION_HABILITADA" && (
+        {(sale.status === "EDICION_HABILITADA" || pending) && (
           <>
             <Separator />
             <section className="flex flex-col gap-3" aria-labelledby="edit-title">
@@ -193,8 +198,15 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
               {pending ? (
                 <>
                   <p>
-                    Solicitud sin responder: <span className="text-muted-foreground">{pending.reason}</span>
+                    {canApprove ? "Solicitud sin responder: " : "Tu solicitud está en revisión: "}
+                    <span className="text-muted-foreground">{pending.reason}</span>
                   </p>
+                  <Alert>
+                    <Lock />
+                    <AlertDescription>
+                      La venta está bloqueada para facturar hasta que se responda la solicitud.
+                    </AlertDescription>
+                  </Alert>
                   {canApprove && <EditDecisionButtons requestId={pending.id} />}
                 </>
               ) : (

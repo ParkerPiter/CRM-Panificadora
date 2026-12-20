@@ -32,7 +32,6 @@ function getDefaultValues(product?: ApiProduct): ProductFormValues {
     name: product?.name ?? "",
     description: product?.description ?? "",
     unitPriceUsd: product?.unitPriceUsd ?? "",
-    taxRate: product?.taxRate ?? "16",
     currentStock: product?.currentStock ?? "0",
     minStockAlert: product?.minStockAlert ?? "10",
     isActive: product?.isActive ?? true,
@@ -110,7 +109,6 @@ export function ProductDialog({ product, existingSkus = [] }: { product?: ApiPro
             <TextField control={form.control} name="description" label="Descripción (opcional)" />
             <div className="grid grid-cols-2 items-start gap-3">
               <TextField control={form.control} name="unitPriceUsd" label="Precio (USD)" inputMode="decimal" />
-              <TextField control={form.control} name="taxRate" label="IVA (%)" inputMode="decimal" />
               {!product && (
                 <TextField control={form.control} name="currentStock" label="Stock inicial" inputMode="decimal" />
               )}
@@ -131,7 +129,13 @@ export function ProductDialog({ product, existingSkus = [] }: { product?: ApiPro
           </FieldGroup>
           <DialogFooter>
             <Button type="submit" disabled={isPending}>
-              {isPending ? "Guardando…" : product ? "Guardar cambios" : overwrites ? "Actualizar existente" : "Crear producto"}
+              {isPending
+                ? "Guardando…"
+                : product
+                  ? "Guardar cambios"
+                  : overwrites
+                    ? "Actualizar existente"
+                    : "Crear producto"}
             </Button>
           </DialogFooter>
         </form>

@@ -16,6 +16,7 @@ import { overrideTodayRate } from "@/server/data/exchange-rate";
 import { listNotifications, markNotificationRead } from "@/server/data/notifications";
 import {
   approveSale,
+  confirmDelivery,
   createSale,
   decideEdit,
   rejectSale,
@@ -109,7 +110,11 @@ export async function uploadProofAction(saleId: string, form: FormData): Promise
   await requireAccess("/dashboard/ventas/nueva");
   const file = form.get("proof");
   if (!(file instanceof File) || file.size === 0) {
-    return { ok: false, code: "missing_proof", message: "Elige el archivo del comprobante." };
+    return {
+      ok: false,
+      code: "missing_proof",
+      message: "Elige el archivo del comprobante.",
+    };
   }
   const problem = proofError(file);
   if (problem) return { ok: false, code: "invalid_proof", message: problem };
@@ -162,6 +167,11 @@ export async function decideEditAction(requestId: string, decision: string): Pro
     }
     await clearEditNotice(requestId);
   });
+}
+
+export async function confirmDeliveryAction(saleId: string): Promise<ActionResult> {
+  await requireAccess("/dashboard/ventas/[id]");
+  return run(() => confirmDelivery(String(saleId)));
 }
 
 export async function overrideRateAction(values: { usdToBs: string }): Promise<ActionResult> {

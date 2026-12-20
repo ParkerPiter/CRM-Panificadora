@@ -8,7 +8,6 @@ export const createProductSchema = z.object({
   name: z.string().trim().min(2, "Escribe al menos 2 caracteres.").max(150, "Máximo 150 caracteres."),
   description: optionalText(1000),
   unitPriceUsd: decimalField(999_999),
-  taxRate: decimalField(100),
   currentStock: decimalField(),
   minStockAlert: decimalField(),
   isActive: z.boolean(),

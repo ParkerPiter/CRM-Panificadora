@@ -53,6 +53,11 @@ export async function decideEdit(requestId: string, decision: "APROBADA" | "DENE
   await api(`/api/edit-requests/${seg(requestId)}/decision`, { method: "PATCH", body: { decision } });
 }
 
+/** Vendedor (solo lo suyo), Contabilidad y Superadmin. Solo ventas aprobadas; se puede repetir. */
+export async function confirmDelivery(id: string): Promise<void> {
+  await api(`/api/sales/${seg(id)}/deliver`, { method: "POST" });
+}
+
 export async function getDailySales(date: string): Promise<ApiDailySales> {
   return (await api<{ data: ApiDailySales }>(`/api/sales/daily-by-seller?date=${encodeURIComponent(date)}`)).data;
 }

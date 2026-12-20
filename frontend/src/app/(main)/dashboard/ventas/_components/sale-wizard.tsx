@@ -4,17 +4,18 @@ import * as React from "react";
 
 import { useRouter } from "next/navigation";
 
-import { Check, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 
+import { ProofPicker } from "@/components/sales/proof-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { formatBs, formatUsd, formatUsdPrice } from "@/lib/format";
 import { calculateSaleTotals, roundTo, totalInBs } from "@/lib/money";
-import { PROOF_ACCEPT, proofError } from "@/lib/proof";
+import { proofError } from "@/lib/proof";
 import { cn } from "cn";
 import type { ApiClient, ApiProduct, SaleType } from "@/types/api";
 
@@ -34,6 +35,8 @@ export interface EditingSale {
   saleType: SaleType;
   quantities: Record<string, string>;
   hasProof: boolean;
+  /** Dirección del comprobante guardado, para mostrar su vista previa. */
+  proofUrl: string | null;
 }
 
 interface SaleWizardProps {
@@ -72,7 +75,7 @@ export function SaleWizard({ clients, products, rate, isSeller, initialClientId,
     const quantity = roundTo(toNumber(quantities[product.id] ?? ""));
     if (!(quantity > 0)) return [];
     const unitPriceUsd = Number(product.unitPriceUsd);
-    return [{ product, quantity, unitPriceUsd, taxRate: Number(product.taxRate) }];
+    return [{ product, quantity, unitPriceUsd }];
   });
   const totals = calculateSaleTotals(lines);
   const missingProducts = Object.keys(sale?.quantities ?? {}).filter(
@@ -104,7 +107,10 @@ export function SaleWizard({ clients, products, rate, isSeller, initialClientId,
 
   function submit() {
     const form = new FormData();
-    const items = lines.map((line) => ({ productId: line.product.id, quantity: line.quantity }));
+    const items = lines.map((line) => ({
+      productId: line.product.id,
+      quantity: line.quantity,
+    }));
     form.set("payload", JSON.stringify({ clientId, saleType, items }));
     if (file) form.set("proof", file);
 
@@ -245,10 +251,7 @@ export function SaleWizard({ clients, products, rate, isSeller, initialClientId,
                 >
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-sm">
                     <span className="font-medium">{product.name}</span>
-                    <span className="text-muted-foreground">
-                      {formatUsdPrice(product.unitPriceUsd)}
-                      {Number(product.taxRate) > 0 ? ` + IVA ${Number(product.taxRate)}%` : " · exento"}
-                    </span>
+                    <span className="text-muted-foreground">{formatUsdPrice(product.unitPriceUsd)}</span>
                     {Number(product.currentStock) <= 0 && (
                       <span className="text-destructive text-xs">Sin existencias</span>
                     )}
@@ -315,14 +318,6 @@ export function SaleWizard({ clients, products, rate, isSeller, initialClientId,
             ))}
           </ul>
           <dl className="flex flex-col gap-1 rounded-lg border p-3 tabular-nums">
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">Subtotal</dt>
-              <dd>{formatUsd(String(totals.subtotalUsd))}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">IVA</dt>
-              <dd>{formatUsd(String(totals.taxUsd))}</dd>
-            </div>
             <div className="flex justify-between text-base font-medium">
               <dt>Total</dt>
               <dd>{formatUsd(String(totals.totalUsd))}</dd>
@@ -337,30 +332,18 @@ export function SaleWizard({ clients, products, rate, isSeller, initialClientId,
       )}
 
       {step === 3 && (
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="proof">Comprobante de pago {proofRequired ? "(obligatorio)" : "(opcional)"}</FieldLabel>
-          <Input
-            id="proof"
-            type="file"
-            accept={PROOF_ACCEPT}
-            className="h-auto py-2"
-            onChange={(event) => {
-              const chosen = event.target.files?.[0] ?? null;
-              setFile(chosen);
-              setError(chosen ? (proofError(chosen) ?? "") : "");
+        <div className="flex flex-col gap-1.5">
+          <ProofPicker
+            file={file}
+            onFileChange={(next) => {
+              setFile(next);
+              setError("");
             }}
+            label={`Captura de pago ${proofRequired ? "(obligatoria)" : "(opcional)"}`}
+            existing={sale?.hasProof ? { saleId: sale.id, url: sale.proofUrl } : undefined}
           />
-          <FieldDescription>
-            Captura de transferencia o Pago Móvil. JPG, PNG o PDF de hasta 5 MB.
-            {sale?.hasProof && " Si no eliges otro, se conserva el actual."}
-          </FieldDescription>
-          {file && (
-            <p className="flex items-center gap-2 text-sm">
-              <Check className="size-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 break-all">{file.name}</span>
-            </p>
-          )}
-        </Field>
+          <p className="text-muted-foreground text-xs">Captura de transferencia o Pago Móvil.</p>
+        </div>
       )}
 
       {error && (

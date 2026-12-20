@@ -20,7 +20,7 @@ export function EditDecisionButtons({ requestId }: { requestId: string }) {
         destructive
         label="Denegar edición"
         title="¿Denegar la edición?"
-        description="La venta vuelve a quedar por aprobar, sin cambios."
+        description="La venta sigue por aprobar, sin cambios, y se podrá facturar."
         success="Edición denegada."
         action={() => decideEditAction(requestId, "DENEGADA")}
       />

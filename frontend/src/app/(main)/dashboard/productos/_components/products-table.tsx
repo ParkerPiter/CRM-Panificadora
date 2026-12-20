@@ -51,12 +51,6 @@ const columns: ColumnDef<DataTableFeatures, ApiProduct>[] = [
     cell: ({ row }) => <span className="tabular-nums">{formatUsdPrice(row.original.unitPriceUsd)}</span>,
   },
   {
-    accessorKey: "taxRate",
-    header: "IVA",
-    enableGlobalFilter: false,
-    cell: ({ row }) => <span className="tabular-nums">{Number(row.original.taxRate)}%</span>,
-  },
-  {
     id: "stock",
     accessorFn: (product) => (isLow(product) ? "bajo" : "suficiente"),
     header: "Stock",

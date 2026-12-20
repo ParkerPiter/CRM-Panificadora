@@ -5,9 +5,10 @@ import * as React from "react";
 import Link from "next/link";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Eye, FileText } from "lucide-react";
+import { Eye } from "lucide-react";
 
 import { DataTable, type DataTableFilter } from "@/components/data-table/data-table";
+import { InvoicePreview } from "@/components/sales/invoice-preview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,7 +52,11 @@ const detailColumns: ColumnDef<DataTableFeatures, ApiSaleListItem>[] = [
     cell: ({ row }) => <SaleStatusBadge status={row.original.status} />,
     filterFn: "equalsString",
   },
-  { id: "invoice", header: "Factura", cell: ({ row }) => row.original.invoice?.invoiceCode ?? "—" },
+  {
+    id: "invoice",
+    header: "Factura",
+    cell: ({ row }) => row.original.invoice?.invoiceCode ?? "—",
+  },
   {
     id: "total",
     header: "Total",
@@ -62,24 +67,18 @@ const detailColumns: ColumnDef<DataTableFeatures, ApiSaleListItem>[] = [
       </div>
     ),
   },
-  { id: "payment", header: "Pago", cell: ({ row }) => <PaymentStatusBadge status={row.original.paymentStatus} /> },
+  {
+    id: "payment",
+    header: "Pago",
+    cell: ({ row }) => <PaymentStatusBadge status={row.original.paymentStatus} />,
+  },
   {
     id: "actions",
     header: () => <span className="sr-only">Acciones</span>,
     cell: ({ row }) => (
       <div className="flex justify-end gap-2">
         {row.original.invoice && (
-          <Button asChild variant="outline" size="sm">
-            <a
-              href={`/dashboard/ventas/${row.original.id}/factura`}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Abrir PDF de ${row.original.invoice.invoiceCode}`}
-            >
-              <FileText />
-              PDF
-            </a>
-          </Button>
+          <InvoicePreview saleId={row.original.id} invoiceCode={row.original.invoice.invoiceCode} compact />
         )}
         <Button asChild variant="outline" size="sm">
           <Link href={`/dashboard/ventas/${row.original.id}`} aria-label={`Ver venta ${row.original.saleCode}`}>
@@ -133,7 +132,10 @@ export function SalesTable({ sales, showSeller, toolbar }: SalesTableProps) {
     {
       columnId: "status",
       label: "Estado",
-      options: Object.entries(SALE_STATUS_META).map(([value, meta]) => ({ value, label: meta.label })),
+      options: Object.entries(SALE_STATUS_META).map(([value, meta]) => ({
+        value,
+        label: meta.label,
+      })),
     },
     {
       columnId: "clientId",

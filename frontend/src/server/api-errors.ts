@@ -27,6 +27,7 @@ const MESSAGES: Record<string, string> = {
   edit_request_not_found: "La solicitud de edición no existe.",
   edit_request_already_pending: "Esta venta ya tiene una solicitud pendiente.",
   edit_request_already_decided: "Esa solicitud ya fue respondida.",
+  sale_has_pending_edit_request: "La venta tiene una solicitud de edición sin responder. Respóndela antes de facturar.",
   sale_client_mismatch: "La venta no pertenece a ese cliente.",
   sale_not_approved: "Solo se pueden devolver ventas aprobadas.",
   return_window_expired: "La devolución no aplica: pasó el plazo desde la entrega.",

@@ -7,8 +7,8 @@ export const pendingEditRequest = (sale: SaleState) =>
   sale.editRequests.find((request) => request.status === "PENDIENTE");
 
 /**
- * El backend marca la venta como "en edición" apenas se pide, antes de que alguien decida.
- * Solo se puede reenviar cuando la solicitud más reciente fue aprobada.
+ * La venta pasa a "en edición" cuando se aprueba la solicitud; mientras está pendiente sigue por aprobar,
+ * pero el backend no deja facturarla. Solo se puede reenviar con la solicitud más reciente aprobada.
  */
 export const canResubmit = (sale: SaleState) =>
   sale.status === "EDICION_HABILITADA" && sale.editRequests[0]?.status === "APROBADA";

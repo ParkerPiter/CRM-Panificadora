@@ -8,7 +8,7 @@ const RED = "border-red-700/25 text-red-700 dark:border-red-300/25 dark:text-red
 export const SALE_STATUS_META: Record<SaleStatus, { label: string; className: string }> = {
   PENDIENTE_APROBACION: { label: "Por aprobar", className: YELLOW },
   EDICION_HABILITADA: { label: "En edición", className: YELLOW },
-  APROBADA_NOTA_COMUN: { label: "Nota común", className: GREEN },
+  APROBADA_NOTA_COMUN: { label: "Nota de despacho", className: GREEN },
   APROBADA_NOTA_FISCAL: { label: "Nota fiscal", className: GREEN },
   RECHAZADA: { label: "Rechazada", className: RED },
 };

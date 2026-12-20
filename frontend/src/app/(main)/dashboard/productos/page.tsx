@@ -7,7 +7,9 @@ import { requireAccess } from "@/server/session";
 import { ProductDialog } from "./_components/product-dialog";
 import { ProductsTable } from "./_components/products-table";
 
-export const metadata: Metadata = { title: "Productos | Panificadora Santa Cruz" };
+export const metadata: Metadata = {
+  title: "Productos | Panificadora Santa Cruz",
+};
 
 export default async function Page() {
   await requireAccess("/dashboard/productos");
@@ -17,7 +19,7 @@ export default async function Page() {
     <Card>
       <CardHeader>
         <CardTitle className="text-xl">Productos</CardTitle>
-        <CardDescription>Catálogo con precios en USD, IVA y stock mínimo.</CardDescription>
+        <CardDescription>Catálogo con precios en USD y stock mínimo.</CardDescription>
         <CardAction>
           <ProductDialog existingSkus={products.data.map((product) => product.sku)} />
         </CardAction>
