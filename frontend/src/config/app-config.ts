@@ -4,7 +4,7 @@ const currentYear = new Date().getFullYear();
 
 export const APP_CONFIG = {
   name: "Panificadora Santa Cruz",
-  url: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  url: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
   version: packageJson.version,
   copyright: `© ${currentYear}, Panificadora Santa Cruz.`,
   meta: {

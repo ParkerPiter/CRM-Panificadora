@@ -60,6 +60,8 @@ export interface AppDependencies {
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
+  // Detrás del proxy de Railway: sin esto el límite de peticiones cuenta la IP del proxy, no la del usuario.
+  app.set('trust proxy', 1);
 
   app.use(helmet());
   app.use(

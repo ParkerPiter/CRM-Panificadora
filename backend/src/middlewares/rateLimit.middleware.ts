@@ -1,8 +1,10 @@
 import rateLimit from 'express-rate-limit';
 
+import { env } from '../config/env';
+
 const ONE_MINUTE_MS = 60 * 1000;
-const AUTH_LIMIT_PER_MIN = 30;
-const STANDARD_LIMIT_PER_MIN = 200;
+const AUTH_LIMIT_PER_MIN = env.AUTH_RATE_LIMIT_PER_MIN;
+const STANDARD_LIMIT_PER_MIN = env.RATE_LIMIT_PER_MIN;
 
 export const authRateLimiter = rateLimit({
   windowMs: ONE_MINUTE_MS,

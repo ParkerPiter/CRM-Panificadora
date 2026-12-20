@@ -7,6 +7,9 @@ const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3001),
   CORS_ORIGIN: z.string().default('*'),
+  // Límites por IP y minuto. Las pruebas e2e los suben; en producción conviene dejar los valores por defecto.
+  RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(200),
+  AUTH_RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(30),
   DATABASE_URL: z.string().min(1).default('postgresql://postgres:postgres@localhost:5432/crm_panificadora?schema=public'),
   JWT_ACCESS_SECRET: z.string().min(16).default('dev-access-secret-key-panificadora-santa-cruz'),
   JWT_REFRESH_SECRET: z.string().min(16).default('dev-refresh-secret-key-panificadora-santa-cruz'),

@@ -32,6 +32,11 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3001
+      # Las alertas de pago usan la hora local del proceso (mañana/noche en hora de Venezuela).
+      TZ: America/Caracas
+      # Límites de peticiones por IP y minuto (para pruebas e2e: RATE_LIMIT_PER_MIN=2000 AUTH_RATE_LIMIT_PER_MIN=500).
+      RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-200}
+      AUTH_RATE_LIMIT_PER_MIN: ${AUTH_RATE_LIMIT_PER_MIN:-30}
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-crm_panificadora}?schema=public
       # Dirección con la que el navegador y el frontend local llegan al backend.
       APP_BASE_URL: http://localhost:3001

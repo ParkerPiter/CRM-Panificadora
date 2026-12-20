@@ -2,6 +2,9 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+# Dirección pública del frontend: se fija al compilar (variable NEXT_PUBLIC_).
+ARG NEXT_PUBLIC_APP_URL
+ENV NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
