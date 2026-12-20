@@ -108,7 +108,8 @@ export class SalesService {
         productId: product.id,
         quantity: item.quantity,
         unitPriceUsd: Number(product.unitPriceUsd),
-        taxRate: Number(product.taxRate),
+        // La panificadora no cobra IVA: se ignora la tasa del producto.
+        taxRate: 0,
       };
     });
 
@@ -532,7 +533,7 @@ export class SalesService {
       const bsTotals = calculateBsTotalsFromItems(
         sale.items.map((item) => ({
           subtotalUsd: Number(item.subtotalUsd),
-          taxRate: Number(item.taxRate),
+          taxRate: 0,
         })),
         rate.usdToBs
       );

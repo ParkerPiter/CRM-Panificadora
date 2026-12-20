@@ -41,3 +41,17 @@ Contraseña por defecto (configurable con `SEED_DEFAULT_PASSWORD`): `Panificador
 - `superadmin` (`SUPERADMIN`)
 - `contabilidad` (`CONTABILIDAD`)
 - `vendedor1` (`VENDEDOR`)
+
+## Datos de prueba
+
+Con el backend arriba y la semilla ya aplicada, desde la raíz del repositorio (requiere Node 20 o superior):
+
+```bash
+node backend/scripts/demo-data.mjs
+```
+
+Crea por la API ventas en distintos estados (aprobadas con Nota de despacho y Nota Fiscal, por aprobar, rechazada, con edición pendiente y aprobada), 2 devoluciones, un producto con stock bajo y un ticket. Usa los clientes y vendedores que crea la semilla, no agrega clientes. Se puede repetir sin duplicar y solo acepta un backend en `localhost`.
+
+Usuarios (clave `Panificadora123!`): `superadmin`, `contabilidad` y los vendedores `alberto.santaella`, `emiro.garcia`, `leswi.sanchez` y `lucas.blanco`.
+
+Las ventas quedan con la fecha del día. Las alertas de pago esperan 5 días: para probarlas se retrocede `payment_pending_records.generated_at` en la base. Para empezar de cero se borran los volúmenes (`docker compose --profile app down -v`, **elimina todos los datos**) y se vuelve a levantar y cargar.

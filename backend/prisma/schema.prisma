@@ -169,7 +169,7 @@ model Product {
   name          String    @db.VarChar(150)
   description   String?   @db.Text
   unitPriceUsd  Decimal   @map("unit_price_usd") @db.Decimal(10, 4)
-  taxRate       Decimal   @default(16.00) @map("tax_rate") @db.Decimal(5, 2)
+  taxRate       Decimal   @default(0) @map("tax_rate") @db.Decimal(5, 2)
   currentStock  Decimal   @default(0) @map("current_stock") @db.Decimal(10, 2)
   minStockAlert Decimal   @default(10) @map("min_stock_alert") @db.Decimal(10, 2)
   isActive      Boolean   @default(true) @map("is_active")

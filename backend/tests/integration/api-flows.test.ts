@@ -311,8 +311,8 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .expect(201);
     const saleId = saleRes.body.data.id;
     expect(saleRes.body.data.subtotalUsd).toBe(21); // 10*1.5 + 2*3.0 = 15 + 6 = 21
-    expect(saleRes.body.data.taxUsd).toBe(2.4); // 15*0.16 + 6*0 = 2.4
-    expect(saleRes.body.data.totalUsd).toBe(23.4);
+    expect(saleRes.body.data.taxUsd).toBe(0); // sin IVA
+    expect(saleRes.body.data.totalUsd).toBe(21);
 
     // Vendedor requests edit -> sale stays PENDIENTE_APROBACION (locked for billing AND seller cannot edit until approved)
     const editReqRes = await request(app)
@@ -354,7 +354,7 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       })
       .expect(200);
     expect(editedSaleRes.body.data.status).toBe('PENDIENTE_APROBACION');
-    expect(editedSaleRes.body.data.totalUsd).toBe(33.84); // 24 + 3.84 + 6 = 33.84
+    expect(editedSaleRes.body.data.totalUsd).toBe(30); // 24 + 6, sin IVA
 
     // Contabilidad checks daily-by-seller
     const dailyRes = await request(app)

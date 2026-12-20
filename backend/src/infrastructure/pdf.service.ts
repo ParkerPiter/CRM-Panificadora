@@ -265,35 +265,26 @@ export class PdfKitService implements PdfService {
           align: 'right',
         });
 
-      doc.font('Helvetica-Bold').fontSize(9.5).text('I.V.A.:', totalsLabelX + 20, summaryTopY + 24);
+      doc.font('Helvetica-Bold').fontSize(9.5).text('Total General:', totalsLabelX - 6, summaryTopY + 24);
       doc
         .font('Helvetica')
         .fontSize(9.5)
-        .text(formatVeNumber(input.taxBs), totalsValX, summaryTopY + 24, {
-          width: totalsValW,
-          align: 'right',
-        });
-
-      doc.font('Helvetica-Bold').fontSize(9.5).text('Total General:', totalsLabelX - 6, summaryTopY + 41);
-      doc
-        .font('Helvetica')
-        .fontSize(9.5)
-        .text(formatVeNumber(input.totalBs), totalsValX, summaryTopY + 41, {
+        .text(formatVeNumber(input.totalBs), totalsValX, summaryTopY + 24, {
           width: totalsValW,
           align: 'right',
         });
 
       doc
         .lineWidth(0.6)
-        .moveTo(totalsLabelX - 6, summaryTopY + 57)
-        .lineTo(rightX - 6, summaryTopY + 57)
+        .moveTo(totalsLabelX - 6, summaryTopY + 40)
+        .lineTo(rightX - 6, summaryTopY + 40)
         .stroke();
 
-      doc.font('Helvetica-Bold').fontSize(10).text('Total REF.:', totalsLabelX + 8, summaryTopY + 62);
+      doc.font('Helvetica-Bold').fontSize(10).text('Total REF.:', totalsLabelX + 8, summaryTopY + 45);
       doc
         .font('Helvetica-Bold')
         .fontSize(10)
-        .text(formatVeNumber(input.totalUsd), totalsValX, summaryTopY + 62, {
+        .text(formatVeNumber(input.totalUsd), totalsValX, summaryTopY + 45, {
           width: totalsValW,
           align: 'right',
         });
