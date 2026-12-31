@@ -43,7 +43,7 @@ export function ProofPreview({ saleId, url }: { saleId: string; url: string | nu
           </button>
         )}
       </DialogTrigger>
-      <DialogContent className="flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-3 rounded-none sm:h-[90dvh] sm:w-full sm:max-w-3xl sm:rounded-xl">
+      <DialogContent className="flex h-dvh max-h-dvh w-screen max-w-none flex-col gap-3 rounded-none pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[90dvh] sm:w-full sm:max-w-3xl sm:rounded-xl sm:py-4">
         <DialogHeader className="pr-8">
           <DialogTitle>Captura de pago</DialogTitle>
           <DialogDescription className="sr-only">Comprobante de pago subido por el vendedor.</DialogDescription>

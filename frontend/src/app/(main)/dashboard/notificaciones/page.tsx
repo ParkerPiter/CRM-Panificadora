@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: "Notificaciones | Panificadora Santa 
 function linkFor({ type, referenceId }: ApiNotification, role: UserRole) {
   if (type === "EDIT_DECISION" && referenceId) return { href: `/dashboard/ventas/${referenceId}`, label: "Ver venta" };
   // Aquí el referenceId es la venta; en EDIT_REQUEST es la solicitud.
-  if (type === "PAYMENT_OVERDUE" && referenceId) return { href: `/dashboard/ventas/${referenceId}`, label: "Ver venta" };
+  if ((type === "PAYMENT_OVERDUE" || type === "SALE_PENDING") && referenceId) return { href: `/dashboard/ventas/${referenceId}`, label: "Ver venta" };
   if (type === "DEVOLUCION") return { href: "/dashboard/devoluciones", label: "Ver devoluciones" };
   if (type === "LOW_STOCK" && role !== "VENDEDOR") return { href: "/dashboard/inventario", label: "Ver inventario" };
   if (type === "CLIENT_NO_CREDIT" || type === "CLIENT_CREDIT_UPDATED") {

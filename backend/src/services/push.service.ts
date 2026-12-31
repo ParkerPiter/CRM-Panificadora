@@ -32,7 +32,10 @@ type SendFn = (
  * puede abrir cualquier rol que recibe esos avisos; el resto lleva a la bandeja.
  */
 export function pushUrlFor(type: NotificationType, referenceId: string | null): string {
-  if ((type === 'PAYMENT_OVERDUE' || type === 'EDIT_DECISION') && referenceId) {
+  if (
+    (type === 'PAYMENT_OVERDUE' || type === 'EDIT_DECISION' || type === 'SALE_PENDING') &&
+    referenceId
+  ) {
     return `/dashboard/ventas/${referenceId}`;
   }
   if (type === 'DEVOLUCION') return '/dashboard/devoluciones';

@@ -319,6 +319,22 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     expect(saleRes.body.data.taxUsd).toBe(0); // sin IVA
     expect(saleRes.body.data.totalUsd).toBe(21);
 
+    // Contabilidad y Superadmin reciben el aviso de venta por aprobar; el vendedor no.
+    for (const token of [contabilidadToken, superadminToken]) {
+      const notifs = await request(app)
+        .get('/api/notifications')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(
+        notifs.body.data.some((n: any) => n.type === 'SALE_PENDING' && n.referenceId === saleId)
+      ).toBe(true);
+    }
+    const sellerNotifs = await request(app)
+      .get('/api/notifications')
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(200);
+    expect(sellerNotifs.body.data.some((n: any) => n.type === 'SALE_PENDING')).toBe(false);
+
     // Vendedor requests edit -> sale stays PENDIENTE_APROBACION (locked for billing AND seller cannot edit until approved)
     const editReqRes = await request(app)
       .post(`/api/sales/${saleId}/edit-request`)

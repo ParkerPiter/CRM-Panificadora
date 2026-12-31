@@ -72,9 +72,14 @@ self.addEventListener("push", (event) => {
         body: data.body,
         icon: "/pwa-icon/192",
         badge: "/pwa-icon/192",
-        tag: data.type,
+        // Una venta por aprobar siempre avisa (tag por venta); el resto se agrupa por tipo.
+        tag: data.type === "SALE_PENDING" ? `${data.type}:${data.url}` : data.type,
+        renotify: true,
+        // El sonido lo pone el sistema del teléfono; aquí solo se pide vibración y que no se oculte sola.
+        vibrate: [200, 100, 200],
+        requireInteraction: data.type === "SALE_PENDING",
         data: { url: data.url || "/dashboard/notificaciones" },
-      });
+      } as NotificationOptions);
     })(),
   );
 });
