@@ -49,6 +49,16 @@ export class NodemailerService implements MailerService {
       `<p>El enlace vence en ${payload.expiresInMinutes} minutos y sirve una sola vez.</p>` +
       '<p>Si no fuiste tú, ignora este mensaje: tu contraseña no cambia.</p>';
 
+    return this.sendViaResend({ to: payload.to, subject: 'Restablece tu contraseña', text, html });
+  }
+
+  /** Envío por la API de Resend. Nunca lanza; devuelve si Resend aceptó el correo. */
+  private async sendViaResend(mail: {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+  }): Promise<boolean> {
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -58,24 +68,28 @@ export class NodemailerService implements MailerService {
         },
         body: JSON.stringify({
           from: env.RESEND_FROM,
-          to: [payload.to],
-          subject: 'Restablece tu contraseña',
-          text,
-          html,
+          to: [mail.to],
+          subject: mail.subject,
+          text: mail.text,
+          ...(mail.html ? { html: mail.html } : {}),
         }),
         signal: AbortSignal.timeout(10_000),
       });
       if (!response.ok) {
-        console.error('Resend rejected the password reset email', response.status);
+        console.error('Resend rejected the email', response.status, await response.text().catch(() => ''));
       }
       return response.ok;
     } catch (error) {
-      console.error('Password reset email failed', (error as Error).message);
+      console.error('Resend email failed', (error as Error).message);
       return false;
     }
   }
 
   async sendSupportEmail(payload: SupportEmailPayload): Promise<boolean> {
+    // Con clave de Resend los tickets salen por su API; si no, por SMTP (compatibilidad).
+    if (env.RESEND_API_KEY) {
+      return this.sendViaResend(payload);
+    }
     if (!env.SMTP_HOST) {
       return false;
     }

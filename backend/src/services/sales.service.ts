@@ -199,6 +199,13 @@ export class SalesService {
         });
       }
 
+      await this.notifications.notifyRoles(tx, ['CONTABILIDAD', 'SUPERADMIN'], {
+        type: 'SALE_PENDING',
+        title: `Venta ${created.saleCode} por aprobar`,
+        message: `${created.seller.fullName} registró la venta ${created.saleCode} de ${created.client.name} (${created.totalUsd} USD) y está pendiente de aprobación.`,
+        referenceId: created.id,
+      });
+
       return created;
     });
   }

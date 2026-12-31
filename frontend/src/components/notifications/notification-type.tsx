@@ -1,4 +1,4 @@
-import { Banknote, CircleDollarSign, ClipboardCheck, ClipboardEdit, PackageMinus, Undo2, type LucideIcon } from "lucide-react";
+import { Banknote, CircleDollarSign, ClipboardCheck, ClipboardEdit, PackageMinus, ShoppingCart, Undo2, type LucideIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import type { NotificationType } from "@/types/api";
@@ -16,6 +16,7 @@ export const NOTIFICATION_TYPE_META: Record<NotificationType, TypeMeta> = {
   CLIENT_NO_CREDIT: { label: "Cliente sin crédito", icon: CircleDollarSign },
   CLIENT_CREDIT_UPDATED: { label: "Crédito actualizado", icon: CircleDollarSign },
   PAYMENT_OVERDUE: { label: "Pago pendiente", icon: Banknote },
+  SALE_PENDING: { label: "Venta por aprobar", icon: ShoppingCart },
 };
 
 export function NotificationTypeBadge({ type }: { type: NotificationType }) {

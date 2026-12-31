@@ -132,3 +132,15 @@ Los avisos push son opcionales y necesitan **HTTPS** (Railway ya lo da):
    `RESEND_FROM="Panificadora Santa Cruz <avisos@tu-dominio.com>"`.
 4. Sin `RESEND_API_KEY` el correo no sale. Fuera de producción el enlace queda escrito en el log del backend
    (útil para pruebas locales); en producción no se escribe.
+5. **Tickets de soporte**: con `RESEND_API_KEY` también salen por Resend (si no, por SMTP) hacia `SUPPORT_EMAIL`,
+   que por defecto es `gabriel.leal.n1@gmail.com`. Es la forma más simple de probar Resend desde la PWA:
+   menú de cuenta → Soporte → enviar un ticket. La recuperación de contraseña va al correo del propio usuario
+   (el Superadmin puede cambiarlo con «Editar»).
+
+## 9. Avisos de venta por aprobar
+
+Cuando un vendedor registra una venta (queda en «Por aprobar»), **Contabilidad y Superadmin** reciben el aviso
+«Venta por aprobar» con enlace a la venta. Con la app abierta suena un tono corto y sale un mensaje (se consulta
+cada 30 s; el sonido se silencia desde el menú de cuenta). Con la app cerrada llega el aviso del teléfono (necesita
+`VAPID_*` y haber activado los avisos en ese dispositivo); el sonido de esa notificación es el del sistema, la web no
+puede elegir un tono propio.

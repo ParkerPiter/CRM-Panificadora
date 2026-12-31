@@ -9,11 +9,12 @@ import { Bell } from "lucide-react";
 import { toast } from "sonner";
 
 import { NOTIFICATION_TYPE_META } from "@/components/notifications/notification-type";
+import { armNotificationSound, playNotificationSound } from "@/components/pwa/notification-sound";
 import { Button } from "@/components/ui/button";
 import type { UnreadSummary } from "@/server/data/notifications";
 
 // Sin websocket: se pregunta poco. El backend permite 200 peticiones por minuto a todo el frontend junto.
-const POLL_MS = 60_000;
+const POLL_MS = 30_000;
 const MIN_GAP_MS = 15_000; // entre dos consultas, aunque la pestaña vuelva a verse muchas veces
 const MAX_DELAY_MS = 5 * 60_000;
 const NOTIFICATIONS_PATH = "/dashboard/notificaciones";
@@ -63,6 +64,7 @@ export function LiveNotificationBell({ initial }: { initial: UnreadSummary }) {
             description: fresh.length === 1 ? NOTIFICATION_TYPE_META[first!.type]?.label : first!.title,
             action: { label: "Ver", onClick: () => router.push(NOTIFICATIONS_PATH) },
           });
+          playNotificationSound();
           // Si ya está en la lista, se actualiza sola.
           if (onNotificationsPage.current) router.refresh();
         }
@@ -79,8 +81,10 @@ export function LiveNotificationBell({ initial }: { initial: UnreadSummary }) {
     };
 
     document.addEventListener("visibilitychange", onVisible);
+    const disarmSound = armNotificationSound();
     schedule();
     return () => {
+      disarmSound();
       stopped = true;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);

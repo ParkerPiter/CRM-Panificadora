@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
-import { Bell, BellOff, BellRing, Download, KeyRound, LifeBuoy, LogOut, Smartphone } from "lucide-react";
+import { Bell, BellOff, BellRing, Download, KeyRound, LifeBuoy, LogOut, Smartphone, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { clearDeviceData } from "@/components/pwa/device-cleanup";
+import { isSoundEnabled, playNotificationSound, setSoundEnabled } from "@/components/pwa/notification-sound";
 import { usePush } from "@/components/pwa/use-push";
 import { usePwaInstall } from "@/components/pwa/use-pwa-install";
 import { ROLE_LABELS } from "@/lib/auth/roles";
@@ -28,6 +29,8 @@ export function AccountMenu({ user }: { readonly user: SessionUser }) {
   const [isPending, startTransition] = useTransition();
   const pwa = usePwaInstall();
   const push = usePush();
+  const [soundOn, setSoundOn] = useState(true);
+  useEffect(() => setSoundOn(isSoundEnabled()), []);
 
   return (
     <DropdownMenu>
@@ -116,6 +119,18 @@ export function AccountMenu({ user }: { readonly user: SessionUser }) {
             Avisos bloqueados
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem
+          onSelect={() => {
+            const next = !soundOn;
+            setSoundEnabled(next);
+            setSoundOn(next);
+            if (next) playNotificationSound();
+            toast.info(next ? "Sonido de avisos activado." : "Sonido de avisos desactivado.");
+          }}
+        >
+          {soundOn ? <VolumeX /> : <Volume2 />}
+          {soundOn ? "Silenciar sonido de avisos" : "Activar sonido de avisos"}
+        </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() =>
             startTransition(async () => {

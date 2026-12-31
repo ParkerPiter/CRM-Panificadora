@@ -61,6 +61,7 @@ enum NotificationType {
   CLIENT_NO_CREDIT
   CLIENT_CREDIT_UPDATED
   PAYMENT_OVERDUE
+  SALE_PENDING
 }
 
 enum PaymentAlertStatus {

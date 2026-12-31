@@ -231,7 +231,8 @@ export type NotificationType =
   | "DEVOLUCION"
   | "CLIENT_NO_CREDIT"
   | "CLIENT_CREDIT_UPDATED"
-  | "PAYMENT_OVERDUE";
+  | "PAYMENT_OVERDUE"
+  | "SALE_PENDING";
 
 export interface ApiNotification {
   id: string;

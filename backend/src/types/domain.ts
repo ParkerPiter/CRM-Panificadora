@@ -41,6 +41,7 @@ export const NOTIFICATION_TYPES = [
   'CLIENT_NO_CREDIT',
   'CLIENT_CREDIT_UPDATED',
   'PAYMENT_OVERDUE',
+  'SALE_PENDING',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
