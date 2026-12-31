@@ -38,7 +38,7 @@ Docker y Kiri son solo para desarrollo local. Railway construye con los mismos `
      | `PORT` | `3001` |
      | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (referencia al servicio de Postgres) |
      | `JWT_ACCESS_SECRET` | cadena aleatoria de 32+ caracteres (`openssl rand -hex 32`) |
-     | `JWT_REFRESH_SECRET` | otra cadena aleatoria distinta |
+     | `JWT_REFRESH_SECRET` | otra cadena aleatoria **distinta** de la anterior (hoy el backend no la usa para firmar, pero defínela igual) |
      | `APP_BASE_URL` | la URL pública del backend (paso anterior) |
      | `CORS_ORIGIN` | la URL pública del frontend |
      | `TZ` | `America/Caracas` (las alertas de pago usan la hora local del proceso) |

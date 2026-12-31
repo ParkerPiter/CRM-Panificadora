@@ -117,7 +117,11 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     contabilidadToken = rotated.body.data.accessToken;
     expect(rotated.body.data.refreshToken).not.toBe(oldRefresh);
 
-    // Reusing old refresh token must fail
+    // Dentro de la ventana de gracia una petición simultánea es válida; pasada, reutilizarlo debe fallar
+    await prisma.refreshToken.updateMany({
+      where: { rotatedAt: { not: null } },
+      data: { rotatedAt: new Date(Date.now() - 60_000) },
+    });
     await request(app)
       .post('/api/auth/refresh')
       .send({ refreshToken: oldRefresh })
