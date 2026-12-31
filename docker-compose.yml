@@ -38,6 +38,13 @@ services:
       RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-200}
       AUTH_RATE_LIMIT_PER_MIN: ${AUTH_RATE_LIMIT_PER_MIN:-30}
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-crm_panificadora}?schema=public
+      # Avisos push (opcional): npx web-push generate-vapid-keys. Vacío = desactivado.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      # Correo de recuperación de contraseña (Resend). Sin RESEND_API_KEY no se envía; en desarrollo el enlace sale en el log.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM: ${RESEND_FROM:-Panificadora Santa Cruz <onboarding@resend.dev>}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       # Dirección con la que el navegador y el frontend local llegan al backend.
       APP_BASE_URL: http://localhost:3001
       STORAGE_PROVIDER: local

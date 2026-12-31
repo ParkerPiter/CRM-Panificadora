@@ -47,6 +47,9 @@ Docker y Kiri son solo para desarrollo local. Railway construye con los mismos `
      | `LOCAL_STORAGE_DIR` | `/app/storage` (si usas volumen) |
      | `ISSUER_*` | datos del emisor de la Nota de Despacho (ver `backend/.env.example`) |
      | `SMTP_*` | opcional: sin ellos el ticket queda guardado pero no sale el correo |
+     | `FRONTEND_URL` | la URL pública del frontend (va en el enlace del correo «Olvidé mi contraseña») |
+     | `RESEND_API_KEY`, `RESEND_FROM` | opcional: envío del correo de recuperación (ver sección 8) |
+     | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | opcional: avisos push en el teléfono (ver sección 7). Sin ellas el push queda desactivado |
 
    - **Almacenamiento de comprobantes.** Las Notas de Despacho (PDF) viven en la base de datos, pero las capturas
      de pago son archivos. Opción simple: Settings → **Volumes → Add Volume** montado en `/app/storage` con
@@ -77,11 +80,13 @@ Docker y Kiri son solo para desarrollo local. Railway construye con los mismos `
 
 ## 5. Riesgos y brechas conocidas
 
-- **No existe cambio ni recuperación de contraseña** (ni propia ni de otro usuario). Define una
-  `SEED_DEFAULT_PASSWORD` fuerte **antes del primer deploy**; después solo se puede cambiar editando el hash en la
-  base de datos. Es lo más urgente antes de usar el sistema con datos reales.
-- Baja de usuarios: existe como baja lógica (solo Superadmin, bloquea la sesión al instante). Faltan reactivar,
-  editar usuario y proteger al último Superadmin activo.
+- **Cambia las contraseñas sembradas antes de usar datos reales.** Todas las cuentas nacen con
+  `SEED_DEFAULT_PASSWORD`. Cada persona puede cambiar la suya (menú de cuenta → «Cambiar contraseña»), y el
+  Superadmin puede restablecer la de otra (clave temporal que se muestra una sola vez y obliga a cambiarla).
+- Usuarios: el Superadmin puede editar (nombre, correo, rol), dar de baja y reactivar. Siempre debe quedar al
+  menos un Superadmin activo. El cambio obligatorio de clave lo aplica el frontend; el backend no bloquea otras rutas.
+- Los correos sembrados (`@panificadora-santacruz.local`) no existen: «Olvidé mi contraseña» solo sirve si el
+  Superadmin los reemplaza por correos reales (botón Editar).
 - Las horas de las alertas dependen de `TZ`; si no está definida, usan UTC.
 - `JWT_*` y `SEED_DEFAULT_PASSWORD` tienen valores por defecto de desarrollo: nunca los dejes así en Railway.
 
@@ -98,3 +103,32 @@ Las pruebas leen `E2E_BASE_URL` (por defecto `http://localhost:3000`) y `E2E_API
 `http://localhost:3001`). Necesitan la semilla y `node backend/scripts/demo-data.mjs`. Como el frontend hace varias
 llamadas por página, si repites la suite muchas veces seguidas puedes chocar con el límite de peticiones: levanta
 el backend con `RATE_LIMIT_PER_MIN=2000 AUTH_RATE_LIMIT_PER_MIN=500` (el compose las pasa al contenedor).
+
+## 7. App instalable (PWA) y avisos push
+
+La web se puede instalar en el teléfono (Android: menú de cuenta → «Instalar app»; iPhone: Safari → Compartir →
+«Añadir a pantalla de inicio»). Sin conexión muestra una pantalla de aviso; nunca guarda páginas con sesión.
+
+Los avisos push son opcionales y necesitan **HTTPS** (Railway ya lo da):
+
+1. Genera las claves una sola vez: `npx web-push generate-vapid-keys`.
+2. En el servicio `backend` agrega `VAPID_PUBLIC_KEY` y `VAPID_PRIVATE_KEY` (y, si quieres, `VAPID_SUBJECT` con
+   `mailto:tu-correo` o `https://...`; por defecto usa `SUPPORT_EMAIL`). **No cambies las claves después**: los
+   teléfonos ya suscritos dejarían de recibir avisos y tendrían que volver a activarlos.
+3. No hace falta tocar el frontend: pide la clave pública al backend cuando se activa el interruptor.
+4. Cada persona activa los avisos desde el menú de cuenta («Activar avisos en este dispositivo»). En iPhone solo
+   funcionan con la app añadida a la pantalla de inicio (iOS 16.4 o superior).
+5. Cerrar sesión desactiva los avisos de ese dispositivo.
+
+## 8. Correo de recuperación de contraseña (Resend)
+
+«¿Olvidaste tu contraseña?» envía un enlace de un solo uso que vence en 60 minutos. El envío usa la API de
+[Resend](https://resend.com):
+
+1. Crea una cuenta en Resend y una API key.
+2. En el servicio `backend`: `RESEND_API_KEY` y `FRONTEND_URL` (URL pública del frontend).
+3. `RESEND_FROM`: por defecto usa el remitente de pruebas `onboarding@resend.dev`, que **solo entrega al correo
+   dueño de la cuenta de Resend**. Para enviar a cualquier persona verifica un dominio en Resend y pon
+   `RESEND_FROM="Panificadora Santa Cruz <avisos@tu-dominio.com>"`.
+4. Sin `RESEND_API_KEY` el correo no sale. Fuera de producción el enlace queda escrito en el log del backend
+   (útil para pruebas locales); en producción no se escribe.
