@@ -30,6 +30,8 @@ describe.skipIf(!shouldRunPgIntegration)('PostgreSQL Schema & Connectivity Smoke
         'notifications',
         'exchange_rates',
         'support_tickets',
+        'push_subscriptions',
+        'password_reset_tokens',
       ];
 
       for (const table of expectedTables) {

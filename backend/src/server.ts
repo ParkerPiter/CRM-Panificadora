@@ -6,6 +6,7 @@ import { createStorageService } from './infrastructure/storage.service';
 import { ExchangeRateService } from './services/exchange-rate.service';
 import { NotificationsService } from './services/notifications.service';
 import { PaymentAlertsService } from './services/payment-alerts.service';
+import { PushService } from './services/push.service';
 import { SalesService } from './services/sales.service';
 import { SchedulerService } from './services/scheduler.service';
 
@@ -14,7 +15,7 @@ async function bootstrap(): Promise<void> {
   const app = createApp({ prisma });
 
   const exchangeRateService = new ExchangeRateService(prisma);
-  const notificationsService = new NotificationsService(prisma);
+  const notificationsService = new NotificationsService(prisma, new PushService(prisma));
   const paymentAlertsService = new PaymentAlertsService(prisma, notificationsService);
   const salesService = new SalesService(
     prisma,

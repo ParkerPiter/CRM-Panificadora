@@ -2,6 +2,10 @@ import { EventEmitter } from 'node:events';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { NotificationType, UserRole } from '../types/domain';
 import { NotFoundError } from '../utils/errors';
+import { type PushService, pushUrlFor } from './push.service';
+
+/** Espera antes de enviar el push para que termine la transacción de quien creó el aviso. */
+const PUSH_DELAY_MS = 1500;
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
 
@@ -24,8 +28,45 @@ export interface RealtimeNotificationEvent {
 export class NotificationsService {
   private readonly emitter = new EventEmitter();
 
-  constructor(private readonly prisma: PrismaClient) {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly push?: PushService
+  ) {
     this.emitter.setMaxListeners(0);
+  }
+
+  /**
+   * Los avisos se crean a veces dentro de una transacción que aún puede revertirse. Por eso el push
+   * se envía un poco después y solo si la notificación realmente quedó guardada.
+   */
+  private schedulePush(recipientId: string, payload: CreateNotificationInput): void {
+    const push = this.push;
+    if (!push?.enabled) return;
+    const since = new Date(Date.now() - 1000);
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const saved = await this.prisma.notification.findFirst({
+            where: {
+              recipientId,
+              type: payload.type,
+              referenceId: payload.referenceId ?? null,
+              createdAt: { gte: since },
+            },
+          });
+          if (!saved) return;
+          await push.sendToUser(recipientId, {
+            title: payload.title,
+            body: payload.message,
+            type: payload.type,
+            url: pushUrlFor(payload.type, payload.referenceId ?? null),
+          });
+        } catch (error) {
+          console.error('Push scheduling failed', (error as Error).message);
+        }
+      })();
+    }, PUSH_DELAY_MS);
+    timer.unref();
   }
 
   subscribe(
@@ -81,6 +122,7 @@ export class NotificationsService {
 
     for (const user of recipients) {
       this.emitToUser(user.id, payload);
+      this.schedulePush(user.id, payload);
     }
   }
 
@@ -100,6 +142,7 @@ export class NotificationsService {
     });
 
     this.emitToUser(recipientId, payload);
+    this.schedulePush(recipientId, payload);
   }
 
   async listForUser(

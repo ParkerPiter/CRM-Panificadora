@@ -114,6 +114,8 @@ export function createInMemoryPrisma(): PrismaClient {
   const db = {
     users: new Map<string, AnyRecord>(),
     refreshTokens: new Map<string, AnyRecord>(),
+    pushSubscriptions: new Map<string, AnyRecord>(),
+    passwordResetTokens: new Map<string, AnyRecord>(),
     creditLevels: new Map<string, AnyRecord>(),
     clients: new Map<string, AnyRecord>(),
     products: new Map<string, AnyRecord>(),
@@ -724,7 +726,74 @@ export function createInMemoryPrisma(): PrismaClient {
       },
     },
 
+    passwordResetToken: {
+      async findFirst({ where, include }: AnyRecord) {
+        const row =
+          Array.from(db.passwordResetTokens.values()).find((r) => matchesWhere(r, where)) ?? null;
+        if (!row) return null;
+        return include?.user ? { ...row, user: db.users.get(row.userId) ?? null } : { ...row };
+      },
+      async create({ data }: AnyRecord) {
+        const row: AnyRecord = { id: crypto.randomUUID(), usedAt: null, createdAt: new Date(), ...data };
+        db.passwordResetTokens.set(row.id, row);
+        return { ...row };
+      },
+      async update({ where, data }: AnyRecord) {
+        const existing = db.passwordResetTokens.get(where.id);
+        if (!existing) throw new Error('PasswordResetToken not found');
+        const updated = { ...existing, ...data };
+        db.passwordResetTokens.set(updated.id, updated);
+        return { ...updated };
+      },
+      async updateMany({ where, data }: AnyRecord) {
+        let count = 0;
+        for (const [id, row] of db.passwordResetTokens.entries()) {
+          if (matchesWhere(row, where)) {
+            db.passwordResetTokens.set(id, { ...row, ...data });
+            count++;
+          }
+        }
+        return { count };
+      },
+    },
+
+    pushSubscription: {
+      async findUnique({ where }: AnyRecord) {
+        return (
+          Array.from(db.pushSubscriptions.values()).find((r) => matchesWhere(r, where)) ?? null
+        );
+      },
+      async findMany({ where }: AnyRecord = {}) {
+        return Array.from(db.pushSubscriptions.values()).filter((r) => matchesWhere(r, where));
+      },
+      async create({ data }: AnyRecord) {
+        const row: AnyRecord = { id: crypto.randomUUID(), createdAt: new Date(), ...data };
+        db.pushSubscriptions.set(row.id, row);
+        return { ...row };
+      },
+      async update({ where, data }: AnyRecord) {
+        const existing = db.pushSubscriptions.get(where.id);
+        if (!existing) throw new Error('PushSubscription not found');
+        const updated = { ...existing, ...data };
+        db.pushSubscriptions.set(updated.id, updated);
+        return { ...updated };
+      },
+      async deleteMany({ where }: AnyRecord = {}) {
+        let count = 0;
+        for (const [id, row] of Array.from(db.pushSubscriptions.entries())) {
+          if (matchesWhere(row, where)) {
+            db.pushSubscriptions.delete(id);
+            count++;
+          }
+        }
+        return { count };
+      },
+    },
+
     notification: {
+      async findFirst({ where }: AnyRecord = {}) {
+        return Array.from(db.notifications.values()).find((n) => matchesWhere(n, where)) ?? null;
+      },
       async findUnique({ where }: AnyRecord) {
         return (
           Array.from(db.notifications.values()).find((n) => matchesWhere(n, where)) ?? null

@@ -36,6 +36,41 @@ export const CreateUserSchema = z.object({
   role: z.enum(USER_ROLES),
 });
 
+/** Clave nueva (cambio, restablecimiento y recuperación): 8+ caracteres con al menos una letra y un número. */
+export const NewPasswordSchema = z
+  .string()
+  .min(8)
+  .max(200)
+  .refine((value) => /[A-Za-z]/.test(value) && /\d/.test(value), {
+    message: 'Password must contain at least one letter and one number',
+  });
+
+export const ChangePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: NewPasswordSchema,
+  // Sesión que se conserva; las demás se cierran.
+  refreshToken: z.string().min(10).optional(),
+});
+
+export const ForgotPasswordSchema = z.object({
+  email: z.string().email().max(150),
+});
+
+export const ResetPasswordSchema = z.object({
+  token: z.string().min(20).max(200),
+  newPassword: NewPasswordSchema,
+});
+
+export const UpdateUserSchema = z
+  .object({
+    fullName: z.string().min(2).max(150).optional(),
+    email: z.string().email().max(150).optional(),
+    role: z.enum(USER_ROLES).optional(),
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: 'At least one field must be provided',
+  });
+
 export const CreateCreditLevelSchema = z.object({
   code: z.string().min(2).max(30).regex(/^[a-zA-Z0-9_-]+$/),
   name: z.string().min(2).max(100),
@@ -209,4 +244,17 @@ export const PendingPaymentAlertsQuerySchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .transform((v) => v === 'true'),
+});
+
+export const PushSubscribeSchema = z.object({
+  endpoint: z.string().url().max(2000),
+  keys: z.object({
+    p256dh: z.string().min(10).max(255),
+    auth: z.string().min(10).max(255),
+  }),
+  userAgent: z.string().max(255).optional(),
+});
+
+export const PushUnsubscribeSchema = z.object({
+  endpoint: z.string().url().max(2000),
 });

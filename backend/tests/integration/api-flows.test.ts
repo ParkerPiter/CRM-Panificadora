@@ -30,6 +30,7 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     prisma = createInMemoryPrisma();
     mailerMock = {
       sendSupportEmail: vi.fn().mockResolvedValue(true),
+      sendPasswordResetEmail: vi.fn().mockResolvedValue(true),
     };
 
     const storageService = new LocalStorageService(tempStorageDir, 'http://localhost:3001');

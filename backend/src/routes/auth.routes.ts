@@ -1,7 +1,14 @@
 import { Router } from 'express';
 import { authRateLimiter } from '../middlewares/rateLimit.middleware';
 import { validateBody } from '../middlewares/validate.middleware';
-import { LoginSchema, LogoutSchema, RefreshTokenSchema } from '../schemas/api.schemas';
+import {
+  ChangePasswordSchema,
+  ForgotPasswordSchema,
+  LoginSchema,
+  LogoutSchema,
+  RefreshTokenSchema,
+  ResetPasswordSchema,
+} from '../schemas/api.schemas';
 import type { AuthService } from '../services/auth.service';
 import { asyncHandler } from '../utils/asyncHandler';
 import { sendNoContent, sendSuccess } from '../utils/response';
@@ -39,6 +46,37 @@ export function createAuthRouter(
     validateBody(LogoutSchema),
     asyncHandler(async (req, res) => {
       await authService.logout(req.user!.id, req.body.refreshToken);
+      return sendNoContent(res);
+    })
+  );
+
+  router.post(
+    '/change-password',
+    authRateLimiter,
+    authenticate,
+    validateBody(ChangePasswordSchema),
+    asyncHandler(async (req, res) => {
+      await authService.changePassword(req.user!.id, req.body);
+      return sendNoContent(res);
+    })
+  );
+
+  router.post(
+    '/forgot-password',
+    authRateLimiter,
+    validateBody(ForgotPasswordSchema),
+    asyncHandler(async (req, res) => {
+      const result = await authService.requestPasswordReset(req.body.email);
+      return sendSuccess(res, result, 200);
+    })
+  );
+
+  router.post(
+    '/reset-password',
+    authRateLimiter,
+    validateBody(ResetPasswordSchema),
+    asyncHandler(async (req, res) => {
+      await authService.resetPasswordWithToken(req.body.token, req.body.newPassword);
       return sendNoContent(res);
     })
   );

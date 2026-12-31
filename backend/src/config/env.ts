@@ -38,6 +38,18 @@ const EnvSchema = z.object({
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
   SMTP_FROM: z.string().default('noreply@panificadora-santacruz.local'),
+  // Notificaciones push (opcionales). Sin claves el envío queda desactivado.
+  // Se generan con: npx web-push generate-vapid-keys
+  VAPID_PUBLIC_KEY: z.string().default(''),
+  VAPID_PRIVATE_KEY: z.string().default(''),
+  // Contacto que ve el servicio de push (mailto: o https://). Si queda vacío se usa mailto:SUPPORT_EMAIL.
+  VAPID_SUBJECT: z.string().default(''),
+  // Correo de recuperación de contraseña por Resend (https://resend.com). Sin clave no se envía.
+  RESEND_API_KEY: z.string().default(''),
+  // Con el remitente de pruebas de Resend solo llega al correo dueño de la cuenta; verifica un dominio para el resto.
+  RESEND_FROM: z.string().default('Panificadora Santa Cruz <onboarding@resend.dev>'),
+  // URL pública del frontend: se usa en el enlace del correo de recuperación.
+  FRONTEND_URL: z.string().default('http://localhost:3000'),
   RETURN_WINDOW_DAYS: z.coerce.number().int().positive().default(5),
   MAX_UPLOAD_SIZE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
   ISSUER_NAME: z.string().default('PANIFICADORA SANTA CRUZ DE GAULA, C.A.'),

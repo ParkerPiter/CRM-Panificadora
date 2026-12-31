@@ -25,6 +25,7 @@ import {
   createSupportRouter,
 } from './routes/operations.routes';
 import { PaymentAlertsService } from './services/payment-alerts.service';
+import { createPushRouter } from './routes/push.routes';
 import { createReturnsRouter } from './routes/returns.routes';
 import {
   createEditRequestsRouter,
@@ -44,6 +45,7 @@ import {
 import { InventoryService } from './services/inventory.service';
 import { NotificationsService } from './services/notifications.service';
 import { ProductsService } from './services/products.service';
+import { PushService } from './services/push.service';
 import { ReturnsService } from './services/returns.service';
 import { SalesService } from './services/sales.service';
 import { SupportService } from './services/support.service';
@@ -56,6 +58,7 @@ export interface AppDependencies {
   pdfService?: PdfService;
   mailerService?: MailerService;
   exchangeRateFetcher?: ExternalRateFetcher;
+  pushService?: PushService;
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -77,9 +80,10 @@ export function createApp(deps: AppDependencies): Express {
   const pdfService = deps.pdfService ?? new PdfKitService();
   const mailerService = deps.mailerService ?? new NodemailerService();
 
-  const notificationsService = new NotificationsService(deps.prisma);
+  const pushService = deps.pushService ?? new PushService(deps.prisma);
+  const notificationsService = new NotificationsService(deps.prisma, pushService);
   const paymentAlertsService = new PaymentAlertsService(deps.prisma, notificationsService);
-  const authService = new AuthService(deps.prisma);
+  const authService = new AuthService(deps.prisma, mailerService);
   const usersService = new UsersService(deps.prisma);
   const creditLevelsService = new CreditLevelsService(deps.prisma);
   const clientsService = new ClientsService(deps.prisma, notificationsService);
@@ -121,6 +125,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use('/api/invoices', authenticate, createInvoicesRouter(salesService));
   app.use('/api/exchange-rate', authenticate, createExchangeRateRouter(exchangeRateService));
   app.use('/api/notifications', authenticate, createNotificationsRouter(notificationsService));
+  app.use('/api/push', authenticate, createPushRouter(pushService));
   app.use('/api/payment-alerts', authenticate, createPaymentAlertsRouter(paymentAlertsService));
   app.use('/api/dashboard', authenticate, createDashboardRouter(dashboardService));
   app.use('/api/returns', authenticate, createReturnsRouter(returnsService));
