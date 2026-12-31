@@ -116,6 +116,8 @@ model RefreshToken {
   tokenHash String    @map("token_hash") @db.VarChar(255)
   expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
   revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  // Se marca solo cuando el token se cambió por uno nuevo (rotación). Logout o baja no lo marcan.
+  rotatedAt DateTime? @map("rotated_at") @db.Timestamptz(6)
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

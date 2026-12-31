@@ -17,7 +17,17 @@ type RefreshResult = AuthTokens | "rejected" | "unavailable";
 // shortcut: en memoria de una instancia; con varias instancias hace falta un almacén compartido.
 const inFlight = new Map<string, Promise<RefreshResult>>();
 
-async function requestRefresh(refreshToken: string): Promise<RefreshResult> {
+const RETRY_DELAY_MS = 400;
+
+/** Un fallo pasajero (429, 5xx, red) se reintenta una vez: no debe mandar a la persona al inicio de sesión. */
+async function requestRefresh(refreshToken: string, retry = true): Promise<RefreshResult> {
+  const result = await requestRefreshOnce(refreshToken);
+  if (result !== "unavailable" || !retry) return result;
+  await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+  return requestRefreshOnce(refreshToken);
+}
+
+async function requestRefreshOnce(refreshToken: string): Promise<RefreshResult> {
   try {
     const response = await fetch(`${API_URL}/api/auth/refresh`, {
       method: "POST",

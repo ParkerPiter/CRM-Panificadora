@@ -8,6 +8,9 @@ import type { MailerService } from '../infrastructure/mailer.service';
 import { BadRequestError, NotFoundError, UnauthorizedError } from '../utils/errors';
 
 const SALT_ROUNDS = 10;
+// Dos peticiones simultáneas pueden traer el mismo refresh token. La segunda se acepta si la rotación
+// ocurrió hace menos de esto; pasado ese tiempo, reutilizar un token cambiado es un error.
+const REFRESH_GRACE_MS = 10_000;
 const RESET_TOKEN_TTL_MINUTES = 60;
 const FORGOT_PASSWORD_MESSAGE =
   'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.';
@@ -128,8 +131,17 @@ export class AuthService {
       include: { user: true },
     });
 
-    if (!stored || stored.revokedAt !== null || stored.expiresAt <= new Date()) {
-      throw new UnauthorizedError('Invalid or expired refresh token', 'invalid_refresh_token');
+    const invalid = () =>
+      new UnauthorizedError('Invalid or expired refresh token', 'invalid_refresh_token');
+    const rotatedJustNow = (rotatedAt: Date | null | undefined) =>
+      rotatedAt instanceof Date && Date.now() - rotatedAt.getTime() <= REFRESH_GRACE_MS;
+
+    if (!stored || stored.expiresAt <= new Date()) {
+      throw invalid();
+    }
+    // Revocado por logout, baja o cambio de clave: nunca se acepta. Cambiado por rotación: solo en la ventana de gracia.
+    if (stored.revokedAt !== null && !rotatedJustNow(stored.rotatedAt)) {
+      throw invalid();
     }
 
     const { user } = stored;
@@ -143,10 +155,17 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + env.JWT_REFRESH_TTL_DAYS * MS_PER_DAY);
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.refreshToken.update({
-        where: { id: stored.id },
-        data: { revokedAt: now },
+      // Reclamo atómico: solo una petición logra revocar el token. Si perdió, comprueba que fue una rotación reciente.
+      const claimed = await tx.refreshToken.updateMany({
+        where: { id: stored.id, revokedAt: null },
+        data: { revokedAt: now, rotatedAt: now },
       });
+      if (claimed.count === 0) {
+        const current = await tx.refreshToken.findFirst({ where: { id: stored.id } });
+        if (!current || !rotatedJustNow(current.rotatedAt)) {
+          throw invalid();
+        }
+      }
       await tx.refreshToken.create({
         data: {
           userId: user.id,
