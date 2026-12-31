@@ -131,6 +131,25 @@ export function createSalesRouter(
   );
 
   router.post(
+    '/mark-overdue',
+    requireRoles('CONTABILIDAD', 'SUPERADMIN'),
+    asyncHandler(async (_req, res) => {
+      const updatedCount = await salesService.markOverdueCreditSales();
+      return sendSuccess(res, { updatedCount });
+    })
+  );
+
+  router.post(
+    '/:id/deliver',
+    requireRoles('VENDEDOR', 'CONTABILIDAD', 'SUPERADMIN'),
+    validateUuidParam('id'),
+    asyncHandler(async (req, res) => {
+      const delivered = await salesService.confirmDelivery(req.params.id!, req.user!);
+      return sendSuccess(res, delivered);
+    })
+  );
+
+  router.post(
     '/:id/edit-request',
     requireRoles('VENDEDOR'),
     validateUuidParam('id'),

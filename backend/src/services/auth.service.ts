@@ -4,7 +4,13 @@ import jwt from 'jsonwebtoken';
 import type { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 import type { JwtAccessPayload, UserRole } from '../types/domain';
-import { NotFoundError, UnauthorizedError } from '../utils/errors';
+import type { MailerService } from '../infrastructure/mailer.service';
+import { BadRequestError, NotFoundError, UnauthorizedError } from '../utils/errors';
+
+const SALT_ROUNDS = 10;
+const RESET_TOKEN_TTL_MINUTES = 60;
+const FORGOT_PASSWORD_MESSAGE =
+  'Si el correo está registrado, recibirás un enlace para restablecer tu contraseña.';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -18,6 +24,7 @@ export interface AuthTokensResponse {
     email: string;
     fullName: string;
     role: UserRole;
+    mustChangePassword?: boolean;
   };
 }
 
@@ -26,7 +33,10 @@ function hashToken(rawToken: string): string {
 }
 
 export class AuthService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly mailer?: MailerService
+  ) {}
 
   private signAccessToken(user: {
     id: string;
@@ -55,6 +65,7 @@ export class AuthService {
     email: string;
     fullName: string;
     role: UserRole;
+    mustChangePassword?: boolean;
   }): Promise<AuthTokensResponse> {
     const accessToken = this.signAccessToken(user);
     const rawRefreshToken = crypto.randomBytes(48).toString('hex');
@@ -103,6 +114,7 @@ export class AuthService {
       email: user.email,
       fullName: user.fullName,
       role: user.role as UserRole,
+      mustChangePassword: user.mustChangePassword,
     });
   }
 
@@ -150,6 +162,7 @@ export class AuthService {
       email: user.email,
       fullName: user.fullName,
       role: user.role as UserRole,
+      mustChangePassword: user.mustChangePassword,
     };
 
     return {
@@ -177,6 +190,124 @@ export class AuthService {
     });
   }
 
+  /** Revoca todas las sesiones del usuario, salvo la indicada (la que está haciendo el cambio). */
+  private async revokeSessions(
+    db: Pick<PrismaClient, 'refreshToken'>,
+    userId: string,
+    keepRawRefreshToken?: string
+  ): Promise<void> {
+    const keepHash = keepRawRefreshToken ? hashToken(keepRawRefreshToken) : null;
+    await db.refreshToken.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(keepHash ? { tokenHash: { not: keepHash } } : {}),
+      },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  /**
+   * Cambio de clave de la propia persona: exige la actual. Cierra las demás sesiones.
+   * Los errores son 400 (no 401) para que el frontend no los confunda con una sesión vencida.
+   */
+  async changePassword(
+    userId: string,
+    input: { currentPassword: string; newPassword: string; refreshToken?: string }
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || !user.isActive || user.deletedAt !== null) {
+      throw new UnauthorizedError('User account is inactive or deactivated', 'account_inactive');
+    }
+
+    if (!(await bcrypt.compare(input.currentPassword, user.passwordHash))) {
+      throw new BadRequestError('Current password is incorrect', 'current_password_invalid');
+    }
+    if (input.currentPassword === input.newPassword) {
+      throw new BadRequestError('The new password must be different', 'same_password');
+    }
+
+    const passwordHash = await bcrypt.hash(input.newPassword, SALT_ROUNDS);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash, mustChangePassword: false },
+      });
+      await this.revokeSessions(tx, userId, input.refreshToken);
+    });
+  }
+
+  /**
+   * Recuperación: siempre responde lo mismo para no revelar qué correos existen.
+   * El envío nunca rompe la respuesta; si falla, la persona puede pedirlo otra vez.
+   */
+  async requestPasswordReset(email: string): Promise<{ message: string }> {
+    const user = await this.prisma.user.findFirst({
+      where: { email: email.trim().toLowerCase() },
+    });
+
+    if (user && user.isActive && user.deletedAt === null) {
+      try {
+        const rawToken = crypto.randomBytes(32).toString('hex');
+        await this.prisma.$transaction(async (tx) => {
+          await tx.passwordResetToken.updateMany({
+            where: { userId: user.id, usedAt: null },
+            data: { usedAt: new Date() },
+          });
+          await tx.passwordResetToken.create({
+            data: {
+              userId: user.id,
+              tokenHash: hashToken(rawToken),
+              expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MINUTES * 60 * 1000),
+            },
+          });
+        });
+
+        const base = env.FRONTEND_URL.replace(/\/+$/, '');
+        await this.mailer?.sendPasswordResetEmail({
+          to: user.email,
+          fullName: user.fullName,
+          link: `${base}/auth/v1/restablecer?token=${rawToken}`,
+          expiresInMinutes: RESET_TOKEN_TTL_MINUTES,
+        });
+      } catch (error) {
+        console.error('Password reset request failed', (error as Error).message);
+      }
+    }
+
+    return { message: FORGOT_PASSWORD_MESSAGE };
+  }
+
+  async resetPasswordWithToken(rawToken: string, newPassword: string): Promise<void> {
+    const invalid = () =>
+      new BadRequestError('The link is invalid or has expired', 'invalid_reset_token');
+
+    const stored = await this.prisma.passwordResetToken.findFirst({
+      where: { tokenHash: hashToken(rawToken) },
+      include: { user: true },
+    });
+    if (!stored || stored.usedAt !== null || stored.expiresAt <= new Date()) {
+      throw invalid();
+    }
+    const { user } = stored;
+    if (!user.isActive || user.deletedAt !== null) {
+      throw invalid();
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.passwordResetToken.update({
+        where: { id: stored.id },
+        data: { usedAt: new Date() },
+      });
+      await tx.user.update({
+        where: { id: user.id },
+        data: { passwordHash, mustChangePassword: false },
+      });
+      await this.revokeSessions(tx, user.id);
+    });
+  }
+
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -187,6 +318,7 @@ export class AuthService {
         fullName: true,
         role: true,
         isActive: true,
+        mustChangePassword: true,
         createdAt: true,
       },
     });

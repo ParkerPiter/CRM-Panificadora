@@ -1,0 +1,145 @@
+name: CI
+
+# Se ejecuta en cada pull request hacia main y en cada push a main.
+# Railway espera a que estos checks terminen en verde antes de desplegar ("Wait for CI").
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: node --experimental-strip-types src/lib/money.check.mjs
+      - run: npm run build
+
+  e2e:
+    name: e2e
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: crm_panificadora
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d crm_panificadora"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/crm_panificadora?schema=public
+      TZ: America/Caracas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Backend (migraciones, semilla y servidor)
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run prisma:seed
+          npm run build
+          nohup node dist/server.js > ../backend.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3001/health && break; sleep 2; done
+          curl -sf http://localhost:3001/health
+        env:
+          NODE_ENV: development
+          PORT: "3001"
+          APP_BASE_URL: http://localhost:3001
+          JWT_ACCESS_SECRET: ci-access-secret-key-panificadora
+          JWT_REFRESH_SECRET: ci-refresh-secret-key-panificadora
+          # Las pruebas e2e hacen muchas peticiones desde una sola IP.
+          RATE_LIMIT_PER_MIN: "5000"
+          AUTH_RATE_LIMIT_PER_MIN: "1000"
+
+      - name: Datos de prueba
+        run: node backend/scripts/demo-data.mjs
+
+      - name: Frontend (compilar y servir)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          nohup npx next start -p 3000 > ../frontend.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3000/auth/v1/login > /dev/null && break; sleep 2; done
+          curl -sf http://localhost:3000/auth/v1/login > /dev/null
+        env:
+          API_URL: http://localhost:3001
+
+      - name: Playwright
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+        env:
+          CI: "true"
+          E2E_BASE_URL: http://localhost:3000
+          E2E_API_URL: http://localhost:3001
+
+      - name: Informe de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+      - name: Registros del backend y del frontend
+        if: failure()
+        run: |
+          echo "--- backend.log ---"; tail -n 80 backend.log || true
+          echo "--- frontend.log ---"; tail -n 80 frontend.log || true

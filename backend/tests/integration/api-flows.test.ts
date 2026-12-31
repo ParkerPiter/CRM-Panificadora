@@ -30,6 +30,7 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     prisma = createInMemoryPrisma();
     mailerMock = {
       sendSupportEmail: vi.fn().mockResolvedValue(true),
+      sendPasswordResetEmail: vi.fn().mockResolvedValue(true),
     };
 
     const storageService = new LocalStorageService(tempStorageDir, 'http://localhost:3001');
@@ -225,6 +226,13 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .set('Authorization', `Bearer ${vendedor1Token}`)
       .expect(200);
     expect(ownClients.body.data).toHaveLength(1);
+
+    // Contabilidad can list all sellers (even those with zero activity)
+    const sellersList = await request(app)
+      .get('/api/sellers')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .expect(200);
+    expect(sellersList.body.data.length).toBeGreaterThanOrEqual(2);
   });
 
   it('handles full sales, adicionales, atomic stock deduction, exchange rate freezing, PDF, and edit requests', async () => {
@@ -304,10 +312,10 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .expect(201);
     const saleId = saleRes.body.data.id;
     expect(saleRes.body.data.subtotalUsd).toBe(21); // 10*1.5 + 2*3.0 = 15 + 6 = 21
-    expect(saleRes.body.data.taxUsd).toBe(2.4); // 15*0.16 + 6*0 = 2.4
-    expect(saleRes.body.data.totalUsd).toBe(23.4);
+    expect(saleRes.body.data.taxUsd).toBe(0); // sin IVA
+    expect(saleRes.body.data.totalUsd).toBe(21);
 
-    // Vendedor requests edit -> status becomes EDICION_HABILITADA
+    // Vendedor requests edit -> sale stays PENDIENTE_APROBACION (locked for billing AND seller cannot edit until approved)
     const editReqRes = await request(app)
       .post(`/api/sales/${saleId}/edit-request`)
       .set('Authorization', `Bearer ${vendedor1Token}`)
@@ -315,7 +323,14 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .expect(201);
     const editReqId = editReqRes.body.data.id;
 
-    // Contabilidad cannot approve sale while EDICION_HABILITADA
+    // Seller cannot edit before decision
+    await request(app)
+      .patch(`/api/sales/${saleId}`)
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .send({ items: [{ productId: product1Id, quantity: 16 }] })
+      .expect(409);
+
+    // Contabilidad cannot approve sale while edit request is PENDIENTE
     await request(app)
       .post(`/api/sales/${saleId}/approve`)
       .set('Authorization', `Bearer ${contabilidadToken}`)
@@ -340,7 +355,7 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       })
       .expect(200);
     expect(editedSaleRes.body.data.status).toBe('PENDIENTE_APROBACION');
-    expect(editedSaleRes.body.data.totalUsd).toBe(33.84); // 24 + 3.84 + 6 = 33.84
+    expect(editedSaleRes.body.data.totalUsd).toBe(30); // 24 + 6, sin IVA
 
     // Contabilidad checks daily-by-seller
     const dailyRes = await request(app)
@@ -360,6 +375,11 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     expect(approveRes.body.data.sale.exchangeRateBs).toBe(52.5);
     expect(approveRes.body.data.invoice.invoiceType).toBe('NOTA_COMUN');
     const invoiceId = approveRes.body.data.invoice.id;
+
+    // Verify PDF binary is also stored in the database
+    const savedInvoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+    expect(savedInvoice?.pdfData).toBeTruthy();
+    expect(Buffer.from(savedInvoice!.pdfData!).subarray(0, 4).toString()).toBe('%PDF');
 
     // Download generated Nota Común PDF
     const pdfRes = await request(app)
@@ -438,7 +458,7 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     expect(proofRes.body.data.paymentStatus).toBe('PAGADA');
     expect(proofRes.body.data.paymentProofUrl).toContain('/api/storage/proofs/');
 
-    // Approve as NOTA_FISCAL
+    // Approve as NOTA_FISCAL -> must still generate Nota Común PDF and record NOTA_FISCAL in DB
     const approveRes = await request(app)
       .post(`/api/sales/${adicSaleId}/approve`)
       .set('Authorization', `Bearer ${contabilidadToken}`)
@@ -446,6 +466,21 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .expect(200);
     expect(approveRes.body.data.sale.status).toBe('APROBADA_NOTA_FISCAL');
     expect(approveRes.body.data.sale.dueDate).not.toBeNull();
+    expect(approveRes.body.data.invoice.invoiceType).toBe('NOTA_FISCAL');
+    expect(approveRes.body.data.invoice.pdfUrl).toContain('.pdf');
+
+    const fiscalPdfRes = await request(app)
+      .get(`/api/invoices/${approveRes.body.data.invoice.id}/pdf`)
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(200);
+    expect(fiscalPdfRes.headers['content-type']).toContain('application/pdf');
+    expect(fiscalPdfRes.body.subarray(0, 4).toString()).toBe('%PDF');
+
+    // Confirm delivery explicitly for 5-day return window
+    await request(app)
+      .post(`/api/sales/${adicSaleId}/deliver`)
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(200);
 
     // Check eligible sales for return (within 5 days)
     const eligibleRes = await request(app)
@@ -525,12 +560,50 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .set('Authorization', `Bearer ${vendedor1Token}`)
       .expect(403);
 
+    // Vendedor cannot access payment-alerts config or pending list
+    await request(app)
+      .get('/api/payment-alerts/pending')
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(403);
+
+    // Contabilidad can edit payment-alerts threshold X and query pending list organized by days
+    const cfgRes = await request(app)
+      .patch('/api/payment-alerts/config')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .send({ daysThreshold: 4, morningHour: 6, eveningHour: 21 })
+      .expect(200);
+    expect(cfgRes.body.data.daysThreshold).toBe(4);
+
+    const pendingAlertsRes = await request(app)
+      .get('/api/payment-alerts/pending')
+      .set('Authorization', `Bearer ${superadminToken}`)
+      .expect(200);
+    expect(pendingAlertsRes.body.meta.config.daysThreshold).toBe(4);
+
+    await request(app)
+      .post('/api/payment-alerts/check')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .expect(200);
+
     const dashRes = await request(app)
       .get('/api/dashboard/summary')
       .set('Authorization', `Bearer ${superadminToken}`)
       .expect(200);
     expect(dashRes.body.data.todaySales.count).toBeGreaterThanOrEqual(2);
     expect(dashRes.body.data.lowStockAlerts.length).toBeGreaterThanOrEqual(1);
+
+    // Contabilidad and Superadmin can access clients-summary; Vendedor is forbidden
+    await request(app)
+      .get('/api/dashboard/clients-summary')
+      .set('Authorization', `Bearer ${vendedor1Token}`)
+      .expect(403);
+
+    const clientsSummaryRes = await request(app)
+      .get('/api/dashboard/clients-summary')
+      .set('Authorization', `Bearer ${contabilidadToken}`)
+      .expect(200);
+    expect(clientsSummaryRes.body.data.kpis.totalActiveClients).toBeGreaterThanOrEqual(2);
+    expect(clientsSummaryRes.body.data.crossTab.rows).toHaveLength(4);
 
     // Submit support ticket
     const supportRes = await request(app)

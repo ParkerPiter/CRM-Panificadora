@@ -83,7 +83,7 @@ export class ProductsService {
           name: input.name.trim(),
           description: input.description ?? null,
           unitPriceUsd: input.unitPriceUsd,
-          taxRate: input.taxRate ?? 16.0,
+          taxRate: input.taxRate ?? 0,
           currentStock: initialStock,
           minStockAlert: input.minStockAlert ?? 10,
           isActive: input.isActive ?? true,

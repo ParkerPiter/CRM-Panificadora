@@ -60,6 +60,14 @@ enum NotificationType {
   DEVOLUCION
   CLIENT_NO_CREDIT
   CLIENT_CREDIT_UPDATED
+  PAYMENT_OVERDUE
+}
+
+enum PaymentAlertStatus {
+  PENDIENTE
+  ALERTADA
+  PAGADA
+  CANCELADA
 }
 
 enum ReturnStatus {
@@ -76,6 +84,7 @@ model User {
   role         UserRole
   isActive     Boolean   @default(true) @map("is_active")
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -89,8 +98,13 @@ model User {
   reviewedEdits          EditRequest[]       @relation("ReviewedEdits")
   notifications          Notification[]      @relation("RecipientNotifications")
   supportTickets         SupportTicket[]
-  sellerReturns          Return[]            @relation("SellerReturns")
-  reviewedReturns        Return[]            @relation("ReviewedReturns")
+  sellerReturns          Return[]              @relation("SellerReturns")
+  reviewedReturns        Return[]              @relation("ReviewedReturns")
+  paymentPendingRecords  PaymentPendingRecord[] @relation("SellerPaymentPending")
+  updatedAlertConfigs    PaymentAlertConfig[]  @relation("UpdatedAlertConfigs")
+
+  pushSubscriptions      PushSubscription[]
+  passwordResetTokens    PasswordResetToken[]
 
   @@index([role, isActive])
   @@map("users")
@@ -109,6 +123,35 @@ model RefreshToken {
   @@index([userId])
   @@index([tokenHash])
   @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  endpoint  String   @unique
+  p256dh    String   @db.VarChar(255)
+  auth      String   @db.VarChar(255)
+  userAgent String?  @map("user_agent") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
 }
 
 model CreditLevel {
@@ -141,10 +184,11 @@ model Client {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  seller      User         @relation("SellerClients", fields: [sellerId], references: [id])
-  creditLevel CreditLevel? @relation(fields: [creditLevelId], references: [id])
+  seller      User                   @relation("SellerClients", fields: [sellerId], references: [id])
+  creditLevel CreditLevel?           @relation(fields: [creditLevelId], references: [id])
   sales       Sale[]
   returns     Return[]
+  paymentPendingRecords PaymentPendingRecord[]
 
   @@index([sellerId])
   @@index([creditLevelId])
@@ -158,7 +202,7 @@ model Product {
   name          String    @db.VarChar(150)
   description   String?   @db.Text
   unitPriceUsd  Decimal   @map("unit_price_usd") @db.Decimal(10, 4)
-  taxRate       Decimal   @default(16.00) @map("tax_rate") @db.Decimal(5, 2)
+  taxRate       Decimal   @default(0) @map("tax_rate") @db.Decimal(5, 2)
   currentStock  Decimal   @default(0) @map("current_stock") @db.Decimal(10, 2)
   minStockAlert Decimal   @default(10) @map("min_stock_alert") @db.Decimal(10, 2)
   isActive      Boolean   @default(true) @map("is_active")
@@ -210,6 +254,7 @@ model Sale {
   editRequests       EditRequest[]
   returns            Return[]
   inventoryMovements InventoryMovement[]
+  paymentPending     PaymentPendingRecord?
 
   @@index([status, createdAt])
   @@index([sellerId, createdAt])
@@ -248,6 +293,7 @@ model Invoice {
   totalBs            Decimal     @map("total_bs") @db.Decimal(14, 2)
   creditCondition    String      @map("credit_condition") @db.VarChar(50)
   pdfUrl             String      @map("pdf_url") @db.Text
+  pdfData            Bytes?      @map("pdf_data")
   issuedBy           String      @map("issued_by") @db.Uuid
   issuedAt           DateTime    @default(now()) @map("issued_at") @db.Timestamptz(6)
   creditDays         Int         @default(0) @map("credit_days")
@@ -387,4 +433,42 @@ model SupportTicket {
 
   @@index([userId])
   @@map("support_tickets")
+}
+
+model PaymentAlertConfig {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique @db.VarChar(50)
+  daysThreshold Int      @default(5) @map("days_threshold")
+  morningHour   Int      @default(7) @map("morning_hour")
+  eveningHour   Int      @default(20) @map("evening_hour")
+  isActive      Boolean  @default(true) @map("is_active")
+  updatedBy     String?  @map("updated_by") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  updater User? @relation("UpdatedAlertConfigs", fields: [updatedBy], references: [id])
+
+  @@map("payment_alert_configs")
+}
+
+model PaymentPendingRecord {
+  id            String             @id @default(uuid()) @db.Uuid
+  saleId        String             @unique @map("sale_id") @db.Uuid
+  clientId      String             @map("client_id") @db.Uuid
+  sellerId      String             @map("seller_id") @db.Uuid
+  status        PaymentAlertStatus @default(PENDIENTE)
+  generatedAt   DateTime           @default(now()) @map("generated_at") @db.Timestamptz(6)
+  lastAlertedAt DateTime?          @map("last_alerted_at") @db.Timestamptz(6)
+  resolvedAt    DateTime?          @map("resolved_at") @db.Timestamptz(6)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sale   Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id])
+  seller User   @relation("SellerPaymentPending", fields: [sellerId], references: [id])
+
+  @@index([status, generatedAt])
+  @@index([clientId])
+  @@index([sellerId])
+  @@map("payment_pending_records")
 }
