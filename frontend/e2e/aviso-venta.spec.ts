@@ -18,6 +18,13 @@ async function createPendingSale(): Promise<string> {
       id: string;
       currentStock: string;
     }[];
+    // Se reutiliza el comprobante real de otra venta: otras pruebas abren la captura de la primera
+    // venta por aprobar y una URL inventada la dejaría rota.
+    const existing = (await (await api.get("/api/sales?per_page=100", { headers })).json()).data as {
+      paymentProofUrl: string | null;
+    }[];
+    const proofUrl = existing.map((sale) => sale.paymentProofUrl).find((url) => url?.includes("/api/storage/proofs/"));
+    if (!proofUrl) throw new Error("No hay un comprobante real que reutilizar (backend/scripts/demo-data.mjs).");
     const client = clients[0];
     const product = products.find((item) => Number(item.currentStock) > 5);
     if (!client || !product) throw new Error("Faltan clientes o productos de prueba (backend/scripts/demo-data.mjs).");
@@ -27,7 +34,7 @@ async function createPendingSale(): Promise<string> {
       data: {
         clientId: client.id,
         saleType: "REGULAR",
-        paymentProofUrl: "https://storage.local/proofs/aviso-e2e.png",
+        paymentProofUrl: proofUrl,
         items: [{ productId: product.id, quantity: 1 }],
       },
     });
