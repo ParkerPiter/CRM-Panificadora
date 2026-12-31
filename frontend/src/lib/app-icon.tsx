@@ -2,8 +2,12 @@ import { ImageResponse } from "next/og";
 
 import { AppLogo } from "@/components/app-logo";
 
-export function createAppIcon(size: number) {
-  const logoSize = size * 0.72;
+/**
+ * `maskable` deja el logo dentro de la zona segura (80 % central) y rellena todo el lienzo,
+ * porque Android recorta el icono en círculo, cuadrado redondeado, etc.
+ */
+export function createAppIcon(size: number, options: { maskable?: boolean } = {}) {
+  const logoSize = size * (options.maskable ? 0.5 : 0.72);
 
   return new ImageResponse(
     <div

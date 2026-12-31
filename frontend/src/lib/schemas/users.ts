@@ -16,3 +16,7 @@ export const createUserSchema = z.object({
 });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+
+/** Editar usuario: el nombre de usuario no cambia. */
+export const updateUserSchema = createUserSchema.pick({ fullName: true, email: true, role: true });
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;

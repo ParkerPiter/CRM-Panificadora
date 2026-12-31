@@ -7,6 +7,7 @@ import { UserPlus } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { PasswordInput } from "@/components/form/password-field";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -85,13 +86,22 @@ export function CreateUserDialog() {
                 render={({ field, fieldState }) => (
                   <Field className="gap-1.5" data-invalid={fieldState.invalid}>
                     <FieldLabel htmlFor={`user-${name}`}>{label}</FieldLabel>
-                    <Input
-                      {...field}
-                      id={`user-${name}`}
-                      type={type}
-                      autoComplete={autoComplete}
-                      aria-invalid={fieldState.invalid}
-                    />
+                    {type === "password" ? (
+                      <PasswordInput
+                        {...field}
+                        id={`user-${name}`}
+                        autoComplete={autoComplete}
+                        aria-invalid={fieldState.invalid}
+                      />
+                    ) : (
+                      <Input
+                        {...field}
+                        id={`user-${name}`}
+                        type={type}
+                        autoComplete={autoComplete}
+                        aria-invalid={fieldState.invalid}
+                      />
+                    )}
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                   </Field>
                 )}

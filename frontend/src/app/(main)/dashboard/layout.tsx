@@ -5,12 +5,16 @@ import { cookies } from "next/headers";
 import { cn } from "cn";
 
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
+import { BackButton } from "@/components/pwa/back-button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { countExceeded } from "@/server/data/payment-alerts";
 import { getPreference } from "@/server/server-actions";
 import { getSession } from "@/server/session";
 
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+import { ChangePasswordForm } from "./cambiar-contrasena/_components/change-password-form";
 import { PaymentAlertsNotice } from "./_components/payment-alerts-notice";
 import { AccountMenu } from "./_components/header/account-menu";
 import { LayoutControls } from "./_components/header/layout-controls";
@@ -21,6 +25,25 @@ import { ThemeSwitcher } from "./_components/header/theme-switcher";
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();
   const { user } = await getSession();
+  // Con clave temporal (restablecida por el Superadmin) solo se puede elegir una clave nueva.
+  if (user.mustChangePassword) {
+    return (
+      <main className="bg-muted/40 flex min-h-dvh items-center justify-center p-4">
+        <Card className="w-full max-w-md">
+          <CardHeader>
+            <CardTitle className="text-xl">Elige tu contraseña</CardTitle>
+            <CardDescription>
+              Entraste con una clave temporal. Escríbela como «contraseña actual» y elige una nueva para continuar.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChangePasswordForm />
+          </CardContent>
+        </Card>
+      </main>
+    );
+  }
+
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
   const canSeePaymentAlerts = user.role !== "VENDEDOR";
   const [variant, collapsible, overdue] = await Promise.all([
@@ -61,6 +84,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
           <div className="flex w-full items-center justify-between px-4 lg:px-6">
             <div className="flex items-center gap-1 lg:gap-2">
               <SidebarTrigger className="-ml-1" />
+              <BackButton />
               <Separator
                 orientation="vertical"
                 className="mx-2 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"

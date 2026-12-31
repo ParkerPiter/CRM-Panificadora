@@ -12,6 +12,9 @@ import { formatDate } from "@/lib/format";
 import type { ApiUser } from "@/types/api";
 
 import { DeactivateUserButton } from "./deactivate-user-button";
+import { EditUserDialog } from "./edit-user-dialog";
+import { ReactivateUserButton } from "./reactivate-user-button";
+import { ResetPasswordButton } from "./reset-password-button";
 
 const filters: DataTableFilter[] = [
   {
@@ -71,10 +74,24 @@ function getColumns(currentUserId: string): ColumnDef<DataTableFeatures, ApiUser
     {
       id: "actions",
       header: () => <span className="sr-only">Acciones</span>,
-      cell: ({ row }) =>
-        row.original.isActive && row.original.id !== currentUserId ? (
-          <DeactivateUserButton userId={row.original.id} fullName={row.original.fullName} />
-        ) : null,
+      cell: ({ row }) => {
+        const user = row.original;
+        const isSelf = user.id === currentUserId;
+        if (!user.isActive) {
+          return (
+            <div className="flex justify-end">
+              <ReactivateUserButton userId={user.id} fullName={user.fullName} />
+            </div>
+          );
+        }
+        return (
+          <div className="flex flex-wrap justify-end gap-2">
+            <EditUserDialog user={user} isSelf={isSelf} />
+            {!isSelf && <ResetPasswordButton userId={user.id} fullName={user.fullName} />}
+            {!isSelf && <DeactivateUserButton userId={user.id} fullName={user.fullName} />}
+          </div>
+        );
+      },
     },
   ];
 }

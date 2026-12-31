@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { getInitials } from "@/lib/utils";
+import { clearDeviceData } from "@/components/pwa/device-cleanup";
 import { logoutAction } from "@/server/session-actions";
 import type { SessionUser } from "@/types/api";
 
@@ -74,7 +75,7 @@ export function NavUser({ user }: { readonly user: SessionUser }) {
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void logoutAction()}>
+            <DropdownMenuItem onSelect={() => void clearDeviceData().then(() => logoutAction())}>
               <LogOut />
               Cerrar sesión
             </DropdownMenuItem>

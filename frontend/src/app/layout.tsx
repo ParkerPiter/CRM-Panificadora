@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
+import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APP_CONFIG } from "@/config/app-config";
@@ -18,6 +19,16 @@ export const metadata: Metadata = {
   title: APP_CONFIG.meta.title,
   description: APP_CONFIG.meta.description,
   robots: { index: false, follow: false },
+  appleWebApp: { capable: true, title: "Santa Cruz", statusBarStyle: "black-translucent" },
+};
+
+export const viewport: Viewport = {
+  // Cubre toda la pantalla en modo instalado; el contenido respeta las áreas seguras (ver globals.css).
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
@@ -44,6 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <PreferencesStoreProvider initialValues={PREFERENCE_DEFAULTS}>
             {children}
             <Toaster />
+            <PwaProvider />
           </PreferencesStoreProvider>
         </TooltipProvider>
       </body>

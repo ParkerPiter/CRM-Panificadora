@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useTransition } from "react";
 
-import { Bell, LifeBuoy, LogOut } from "lucide-react";
+import { Bell, BellOff, BellRing, Download, KeyRound, LifeBuoy, LogOut, Smartphone } from "lucide-react";
+import { toast } from "sonner";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -15,6 +16,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { clearDeviceData } from "@/components/pwa/device-cleanup";
+import { usePush } from "@/components/pwa/use-push";
+import { usePwaInstall } from "@/components/pwa/use-pwa-install";
 import { ROLE_LABELS } from "@/lib/auth/roles";
 import { getInitials } from "@/lib/utils";
 import { logoutAction } from "@/server/session-actions";
@@ -22,6 +26,8 @@ import type { SessionUser } from "@/types/api";
 
 export function AccountMenu({ user }: { readonly user: SessionUser }) {
   const [isPending, startTransition] = useTransition();
+  const pwa = usePwaInstall();
+  const push = usePush();
 
   return (
     <DropdownMenu>
@@ -46,6 +52,12 @@ export function AccountMenu({ user }: { readonly user: SessionUser }) {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
+            <Link href="/dashboard/cambiar-contrasena">
+              <KeyRound />
+              Cambiar contraseña
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
             <Link href="/dashboard/soporte">
               <LifeBuoy />
               Soporte
@@ -53,7 +65,65 @@ export function AccountMenu({ user }: { readonly user: SessionUser }) {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => startTransition(() => logoutAction())}>
+        {pwa.canPrompt && (
+          <DropdownMenuItem onSelect={() => void pwa.install()}>
+            <Download />
+            Instalar app
+          </DropdownMenuItem>
+        )}
+        {pwa.isIos && (
+          <DropdownMenuItem
+            onSelect={() => toast.info("En Safari toca Compartir y luego «Añadir a pantalla de inicio».")}
+          >
+            <Smartphone />
+            Instalar en iPhone
+          </DropdownMenuItem>
+        )}
+        {push.serverEnabled && push.state === "off" && (
+          <DropdownMenuItem
+            onSelect={() =>
+              void push.enable().then((problem) => {
+                if (problem) toast.error(problem);
+                else toast.success("Avisos activados en este dispositivo.");
+              })
+            }
+          >
+            <BellRing />
+            Activar avisos en este dispositivo
+          </DropdownMenuItem>
+        )}
+        {push.state === "on" && (
+          <DropdownMenuItem
+            onSelect={() => void push.disable().then(() => toast.info("Avisos desactivados en este dispositivo."))}
+          >
+            <BellOff />
+            Desactivar avisos en este dispositivo
+          </DropdownMenuItem>
+        )}
+        {push.serverEnabled && push.state === "needs-install" && (
+          <DropdownMenuItem
+            onSelect={() => toast.info("Para recibir avisos en iPhone, añade la app a la pantalla de inicio y ábrela desde ahí.")}
+          >
+            <BellRing />
+            Avisos en iPhone
+          </DropdownMenuItem>
+        )}
+        {push.serverEnabled && push.state === "denied" && (
+          <DropdownMenuItem
+            onSelect={() => toast.info("Los avisos están bloqueados. Actívalos en los ajustes del navegador para este sitio.")}
+          >
+            <BellOff />
+            Avisos bloqueados
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          onSelect={() =>
+            startTransition(async () => {
+              await clearDeviceData();
+              await logoutAction();
+            })
+          }
+        >
           <LogOut />
           Cerrar sesión
         </DropdownMenuItem>

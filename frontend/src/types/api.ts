@@ -21,6 +21,7 @@ export interface ApiUser {
   role: UserRole;
   isActive: boolean;
   deletedAt: string | null;
+  mustChangePassword: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -138,7 +139,7 @@ export interface ApiDashboardSummary {
 }
 
 /** GET /api/auth/me */
-export type SessionUser = Pick<ApiUser, "id" | "username" | "email" | "fullName" | "role">;
+export type SessionUser = Pick<ApiUser, "id" | "username" | "email" | "fullName" | "role" | "mustChangePassword">;
 
 export interface ApiSaleItem {
   id: string;

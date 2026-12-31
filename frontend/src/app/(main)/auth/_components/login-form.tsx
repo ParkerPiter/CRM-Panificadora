@@ -2,9 +2,12 @@
 
 import * as React from "react";
 
+import Link from "next/link";
+
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 
+import { PasswordField } from "@/components/form/password-field";
 import { showActionError } from "@/components/form/show-action-error";
 import { TextField } from "@/components/form/text-field";
 import { Button } from "@/components/ui/button";
@@ -41,13 +44,7 @@ export function LoginForm() {
           autoCapitalize="none"
           spellCheck={false}
         />
-        <TextField
-          control={form.control}
-          name="password"
-          label="Contraseña"
-          type="password"
-          autoComplete="current-password"
-        />
+        <PasswordField control={form.control} name="password" label="Contraseña" autoComplete="current-password" />
         <Controller
           control={form.control}
           name="remember"
@@ -69,6 +66,12 @@ export function LoginForm() {
       <Button className="w-full" type="submit" disabled={isPending}>
         {isPending ? "Entrando…" : "Entrar"}
       </Button>
+      <Link
+        href="/auth/v1/olvide-contrasena"
+        className="text-muted-foreground hover:text-foreground text-center text-sm underline underline-offset-4"
+      >
+        ¿Olvidaste tu contraseña?
+      </Link>
     </form>
   );
 }

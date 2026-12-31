@@ -41,7 +41,7 @@ export function DeactivateUserButton({ userId, fullName }: { userId: string; ful
         <AlertDialogHeader>
           <AlertDialogTitle>¿Dar de baja a {fullName}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Ya no podrá entrar y desde la aplicación no se puede reactivar. Sus clientes y ventas se conservan.
+            Ya no podrá entrar. Sus clientes y ventas se conservan y podrás reactivarlo desde esta lista.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -23,6 +23,7 @@ export const ROUTE_ACCESS = {
   "/dashboard/ventas/[id]": ["SUPERADMIN", "CONTABILIDAD", "VENDEDOR"],
   "/dashboard/devoluciones": ["SUPERADMIN", "CONTABILIDAD", "VENDEDOR"],
   "/dashboard/notificaciones": ["SUPERADMIN", "CONTABILIDAD", "VENDEDOR"],
+  "/dashboard/cambiar-contrasena": ["SUPERADMIN", "CONTABILIDAD", "VENDEDOR"],
   "/dashboard/soporte": ["SUPERADMIN", "CONTABILIDAD", "VENDEDOR"],
   // Fuera del menú; se conserva para reutilizar sus componentes.
   "/dashboard/profile": ["SUPERADMIN"],
