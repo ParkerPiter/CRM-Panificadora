@@ -74,6 +74,8 @@ describe('Push notifications', () => {
   it('pushUrlFor lleva a la venta en pagos vencidos y a la bandeja en el resto', () => {
     expect(pushUrlFor('PAYMENT_OVERDUE', 'abc')).toBe('/dashboard/ventas/abc');
     expect(pushUrlFor('SALE_PENDING', 'abc')).toBe('/dashboard/ventas/abc');
+    expect(pushUrlFor('SALE_APPROVED', 'abc')).toBe('/dashboard/ventas/abc');
+    expect(pushUrlFor('DELIVERY_CONFIRMED', 'abc')).toBe('/dashboard/ventas/abc');
     expect(pushUrlFor('LOW_STOCK', 'abc')).toBe('/dashboard/notificaciones');
   });
 });

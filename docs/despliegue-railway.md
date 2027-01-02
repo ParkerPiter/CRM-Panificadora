@@ -144,3 +144,7 @@ Cuando un vendedor registra una venta (queda en «Por aprobar»), **Contabilidad
 cada 30 s; el sonido se silencia desde el menú de cuenta). Con la app cerrada llega el aviso del teléfono (necesita
 `VAPID_*` y haber activado los avisos en ese dispositivo); el sonido de esa notificación es el del sistema, la web no
 puede elegir un tono propio.
+
+Al **confirmar** o **rechazar** una venta y al **confirmar una entrega** también hay aviso: a Contabilidad y Superadmin y
+al vendedor dueño de la venta, sin avisar a quien hizo la acción. Tiempos: el aviso queda guardado en menos de 1 s; el
+push llega ~1,5 s después (más lo que tarde Google/Apple); con la app abierta la campana lo muestra en un máximo de 30 s.
