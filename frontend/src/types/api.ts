@@ -232,7 +232,10 @@ export type NotificationType =
   | "CLIENT_NO_CREDIT"
   | "CLIENT_CREDIT_UPDATED"
   | "PAYMENT_OVERDUE"
-  | "SALE_PENDING";
+  | "SALE_PENDING"
+  | "SALE_APPROVED"
+  | "SALE_REJECTED"
+  | "DELIVERY_CONFIRMED";
 
 export interface ApiNotification {
   id: string;

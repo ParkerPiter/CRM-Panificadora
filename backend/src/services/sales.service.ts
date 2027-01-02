@@ -454,7 +454,10 @@ export class SalesService {
     actor: AuthenticatedUser
   ) {
     if (input.decision === 'REJECT') {
-      const existing = await this.prisma.sale.findUnique({ where: { id: saleId } });
+      const existing = await this.prisma.sale.findUnique({
+        where: { id: saleId },
+        include: { client: { select: { name: true } } },
+      });
       if (!existing) {
         throw new NotFoundError('Sale not found', 'sale_not_found');
       }
@@ -477,6 +480,12 @@ export class SalesService {
       if (this.paymentAlerts) {
         await this.paymentAlerts.resolveForSale(this.prisma, saleId, 'CANCELADA');
       }
+
+      await this.notifySaleDecision(this.prisma, existing, actor, {
+        type: 'SALE_REJECTED',
+        title: `Venta ${existing.saleCode} rechazada`,
+        message: `${actor.fullName} rechazó la venta ${existing.saleCode} de ${existing.client.name}.`,
+      });
 
       return rejected;
     }
@@ -633,12 +642,21 @@ export class SalesService {
         await this.paymentAlerts.resolveForSale(tx, sale.id, 'PAGADA');
       }
 
+      await this.notifySaleDecision(tx, sale, actor, {
+        type: 'SALE_APPROVED',
+        title: `Venta ${sale.saleCode} confirmada`,
+        message: `${actor.fullName} confirmó la venta ${sale.saleCode} de ${sale.client.name} (${invoiceCode}).`,
+      });
+
       return { sale: updatedSale, invoice };
     });
   }
 
   async confirmDelivery(saleId: string, actor: AuthenticatedUser, deliveredAt: Date = new Date()) {
-    const sale = await this.prisma.sale.findUnique({ where: { id: saleId } });
+    const sale = await this.prisma.sale.findUnique({
+      where: { id: saleId },
+      include: { client: { select: { name: true } } },
+    });
     if (!sale) {
       throw new NotFoundError('Sale not found', 'sale_not_found');
     }
@@ -654,7 +672,7 @@ export class SalesService {
       );
     }
 
-    return this.prisma.sale.update({
+    const updated = await this.prisma.sale.update({
       where: { id: saleId },
       data: { deliveredAt },
       select: {
@@ -665,6 +683,37 @@ export class SalesService {
         deliveredAt: true,
       },
     });
+
+    await this.notifySaleDecision(this.prisma, sale, actor, {
+      type: 'DELIVERY_CONFIRMED',
+      title: `Entrega de ${sale.saleCode} confirmada`,
+      message: `${actor.fullName} confirmó la entrega de la venta ${sale.saleCode} a ${sale.client.name}.`,
+    });
+
+    return updated;
+  }
+
+  /**
+   * Avisa a Contabilidad y Superadmin y al vendedor dueño de la venta. Quien ejecutó la acción no
+   * recibe su propio aviso (un vendedor que confirma su entrega no se avisa a sí mismo).
+   */
+  private async notifySaleDecision(
+    db: Parameters<NotificationsService['notifyRoles']>[0],
+    sale: { id: string; sellerId: string },
+    actor: AuthenticatedUser,
+    payload: {
+      type: 'SALE_APPROVED' | 'SALE_REJECTED' | 'DELIVERY_CONFIRMED';
+      title: string;
+      message: string;
+    }
+  ) {
+    const notice = { ...payload, referenceId: sale.id };
+    await this.notifications.notifyRoles(db, ['CONTABILIDAD', 'SUPERADMIN'], notice, {
+      excludeUserIds: [actor.id],
+    });
+    if (sale.sellerId !== actor.id) {
+      await this.notifications.notifyUser(db, sale.sellerId, notice);
+    }
   }
 
   async markOverdueCreditSales(referenceDate: Date = new Date()): Promise<number> {

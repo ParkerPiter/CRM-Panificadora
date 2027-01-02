@@ -33,7 +33,12 @@ type SendFn = (
  */
 export function pushUrlFor(type: NotificationType, referenceId: string | null): string {
   if (
-    (type === 'PAYMENT_OVERDUE' || type === 'EDIT_DECISION' || type === 'SALE_PENDING') &&
+    (type === 'PAYMENT_OVERDUE' ||
+      type === 'EDIT_DECISION' ||
+      type === 'SALE_PENDING' ||
+      type === 'SALE_APPROVED' ||
+      type === 'SALE_REJECTED' ||
+      type === 'DELIVERY_CONFIRMED') &&
     referenceId
   ) {
     return `/dashboard/ventas/${referenceId}`;

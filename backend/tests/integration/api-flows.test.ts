@@ -94,6 +94,11 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     await fs.rm(tempStorageDir, { recursive: true, force: true });
   });
 
+  const hasNotice = async (token: string, type: string, referenceId: string) => {
+    const res = await request(app).get('/api/notifications?per_page=100').set('Authorization', `Bearer ${token}`).expect(200);
+    return res.body.data.some((n: any) => n.type === type && n.referenceId === referenceId);
+  };
+
   it('authenticates with email or username, rotates refresh tokens, and supports logout', async () => {
     // Login with username
     const saLogin = await request(app)
@@ -396,6 +401,11 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
     expect(approveRes.body.data.invoice.invoiceType).toBe('NOTA_COMUN');
     const invoiceId = approveRes.body.data.invoice.id;
 
+    // Venta confirmada: la ven el vendedor dueño y el Superadmin; quien aprobó (Contabilidad) no se avisa a sí mismo.
+    expect(await hasNotice(vendedor1Token, 'SALE_APPROVED', saleId)).toBe(true);
+    expect(await hasNotice(superadminToken, 'SALE_APPROVED', saleId)).toBe(true);
+    expect(await hasNotice(contabilidadToken, 'SALE_APPROVED', saleId)).toBe(false);
+
     // Verify PDF binary is also stored in the database
     const savedInvoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
     expect(savedInvoice?.pdfData).toBeTruthy();
@@ -501,6 +511,10 @@ describe('CRM Panificadora Santa Cruz — Full API Flows', () => {
       .post(`/api/sales/${adicSaleId}/deliver`)
       .set('Authorization', `Bearer ${vendedor1Token}`)
       .expect(200);
+    // Entrega confirmada por el vendedor: avisa a Contabilidad y Superadmin, no al propio vendedor.
+    expect(await hasNotice(contabilidadToken, 'DELIVERY_CONFIRMED', adicSaleId)).toBe(true);
+    expect(await hasNotice(superadminToken, 'DELIVERY_CONFIRMED', adicSaleId)).toBe(true);
+    expect(await hasNotice(vendedor1Token, 'DELIVERY_CONFIRMED', adicSaleId)).toBe(false);
 
     // Check eligible sales for return (within 5 days)
     const eligibleRes = await request(app)

@@ -95,9 +95,10 @@ export class NotificationsService {
   async notifyRoles(
     db: DbClient,
     roles: UserRole[],
-    payload: CreateNotificationInput
+    payload: CreateNotificationInput,
+    options: { excludeUserIds?: string[] } = {}
   ): Promise<void> {
-    const recipients = await db.user.findMany({
+    const found = await db.user.findMany({
       where: {
         role: { in: roles },
         isActive: true,
@@ -105,6 +106,9 @@ export class NotificationsService {
       },
       select: { id: true },
     });
+    // Quien hizo la acción no necesita que se la avisen.
+    const excluded = new Set(options.excludeUserIds ?? []);
+    const recipients = found.filter((user) => !excluded.has(user.id));
 
     if (recipients.length === 0) {
       return;
